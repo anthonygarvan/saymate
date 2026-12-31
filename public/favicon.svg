@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0e0c"/><circle cx="32" cy="33" r="20" fill="#3dcc7a"/><circle cx="32" cy="22" r="7" fill="#e7eee8"/><rect x="24" y="26" width="16" height="18" rx="3" fill="#e7eee8"/><rect x="20" y="44" width="24" height="6" rx="2" fill="#e7eee8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Saymate">
+  <circle cx="32" cy="32" r="30" fill="#000"/>
+  <g fill="#3dcc7a">
+    <circle cx="32" cy="19" r="10.5"/>
+    <rect x="21.5" y="28.5" width="21" height="4.6" rx="2.3"/>
+    <path d="M 27 32 H 37 C 37.3 40 40 44 44.5 48.5 H 19.5 C 24 44 26.7 40 27 32 Z"/>
+    <rect x="16" y="49.6" width="32" height="6" rx="2.6"/>
+  </g>
+  <defs>
+    <clipPath id="mesh"><circle cx="32" cy="19" r="8.6"/></clipPath>
+  </defs>
+  <g fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" clip-path="url(#mesh)">
+    <path d="M 18 15 L 36 33 M 22 11 L 40 29 M 26 7 L 44 25 M 46 15 L 28 33 M 42 11 L 24 29 M 38 7 L 20 25"/>
+  </g>
+</svg>

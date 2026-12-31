@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import { BoardModal } from './BoardModal.tsx'
 import { ChessBoard } from './ChessBoard.tsx'
@@ -10,6 +10,7 @@ import { Play } from './Play.tsx'
 import { Review } from './Review.tsx'
 import { createFakeEngine } from '../engine/fakeEngine.ts'
 import { silentSpeaker } from '../test/speaker.ts'
+import { loadGames, saveGame } from '../game/history.ts'
 import { DEFAULT_SETTINGS } from '../game/settings.ts'
 import type { GameReview } from '../review/analyzeGame.ts'
 import { MOVE_LABELS } from '../review/classify.ts'
@@ -26,6 +27,8 @@ class FakeRecognition {
   abort() {}
 }
 
+beforeEach(() => window.localStorage.clear())
+
 function installSpeech() {
   vi.stubGlobal('SpeechRecognition', FakeRecognition)
   vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
@@ -37,9 +40,9 @@ describe('Menu', () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     const onStart = vi.fn()
-    render(<Menu settings={DEFAULT_SETTINGS} onChange={onChange} onStart={onStart} />)
+    render(<Menu settings={DEFAULT_SETTINGS} onChange={onChange} onStart={onStart} onPreviousGames={() => undefined} />)
     expect(screen.getByRole('heading', { name: 'Saymate' })).toBeInTheDocument()
-    expect(screen.getByText('Audio-first chess for distraction-free play on IRL boards.')).toBeInTheDocument()
+    expect(screen.getByText('Audio-first chessbot for distraction free play on IRL boards.')).toBeInTheDocument()
     await user.click(screen.getByLabelText('Increase rating'))
     expect(onChange).toHaveBeenCalled()
     await user.selectOptions(screen.getByLabelText('Side'), 'black')
@@ -50,7 +53,7 @@ describe('Menu', () => {
   it('warns when speech is missing', () => {
     vi.stubGlobal('SpeechRecognition', undefined)
     vi.stubGlobal('webkitSpeechRecognition', undefined)
-    render(<Menu settings={{ rating: 500, sideChoice: 'white' }} onChange={() => undefined} onStart={() => undefined} />)
+    render(<Menu settings={{ rating: 500, sideChoice: 'white' }} onChange={() => undefined} onStart={() => undefined} onPreviousGames={() => undefined} />)
     expect(screen.getByRole('status')).toHaveTextContent(/Speech recognition/)
   })
 })
@@ -65,11 +68,11 @@ describe('board and review widgets', () => {
     render(
       <BoardModal
         fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-        moves={['e4']}
         orientation="white"
         onClose={onClose}
       />,
     )
+    expect(screen.queryByText('e4')).not.toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: 'Close' })[0]!)
     expect(onClose).toHaveBeenCalled()
 
@@ -91,15 +94,21 @@ describe('board and review widgets', () => {
       summary: {
         humanAccuracy: 91.2,
         botAccuracy: 80,
-        humanCounts: { Best: 1, Great: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
-        botCounts: { Best: 0, Great: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
+        humanCounts: { Brilliant: 0, Best: 1, Great: 0, Excellent: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
+        botCounts: { Brilliant: 0, Best: 0, Great: 0, Excellent: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 },
         labels: MOVE_LABELS,
       },
     }
     const onExplore = vi.fn()
     render(<Review review={null} loading onExplore={onExplore} onMenu={() => undefined} />)
+    render(<Review review={null} loading progress={{ done: 1, total: 4 }} onExplore={onExplore} onMenu={() => undefined} />)
+    expect(screen.getByText('Analyzing the game… 1/4')).toBeInTheDocument()
+    render(<Review review={null} loading={false} error="Could not analyze this game." onExplore={onExplore} onMenu={() => undefined} />)
+    expect(screen.getByText('Could not analyze this game.')).toBeInTheDocument()
     render(<Review review={review} loading={false} onExplore={onExplore} onMenu={() => undefined} />)
     expect(screen.getByTestId('accuracy-table')).toHaveTextContent('91.2%')
+    const table = screen.getByTestId('accuracy-table')
+    for (const label of MOVE_LABELS) expect(table.querySelector(`[data-icon="${label}"] svg`)).not.toBeNull()
     await user.click(screen.getByRole('button', { name: /e4/ }))
     expect(onExplore).toHaveBeenCalled()
 
@@ -114,6 +123,8 @@ describe('board and review widgets', () => {
     render(<Explore state={state} orientation="white" onChange={onChange} onBack={() => undefined} />)
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(onChange).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'e5' }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...state, ply: 2 })
   })
 })
 
@@ -164,5 +175,68 @@ describe('Play and App', () => {
     await user.click(screen.getByRole('button', { name: 'Pause' }))
     await user.click(screen.getByRole('button', { name: 'Quit to Main Menu' }))
     expect(screen.getByRole('button', { name: 'Start Game' })).toBeInTheDocument()
+  })
+
+  it('auto-plays a random test game into review', async () => {
+    installSpeech()
+    window.history.replaceState({}, '', '/?randomTestGame=true')
+    const user = userEvent.setup()
+    render(
+      <App
+        deps={{
+          createEngine: () => createFakeEngine(['f2f3', 'e7e5', 'g2g4', 'd8h4']),
+          speaker: silentSpeaker(),
+        }}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Start Game' }))
+    expect(await screen.findByTestId('accuracy-table')).toBeInTheDocument()
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('saves an unfinished game and resumes it from Previous Games', async () => {
+    installSpeech()
+    const user = userEvent.setup()
+    render(
+      <App deps={{ createEngine: () => createFakeEngine(['e2e4', 'e7e5']), speaker: silentSpeaker() }} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Previous Games' }))
+    expect(screen.getByText(/No games yet/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    await user.selectOptions(screen.getByLabelText('Side'), 'black')
+    await user.click(screen.getByRole('button', { name: 'Start Game' }))
+    await screen.findByText(/White moves pawn/)
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    await user.click(screen.getByRole('button', { name: 'Quit to Main Menu' }))
+
+    await user.click(screen.getByRole('button', { name: 'Previous Games' }))
+    expect(screen.getByText('Unfinished')).toBeInTheDocument()
+    expect(screen.getByText(/Black · Rating 1200 · 1 move$/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Resume game/ }))
+    expect(await screen.findByText(/Game resumed\. You are Black/)).toBeInTheDocument()
+    expect(loadGames()).toHaveLength(1)
+  })
+
+  it('reviews a finished game from Previous Games', async () => {
+    installSpeech()
+    saveGame({
+      id: '1',
+      startedAt: 1,
+      updatedAt: 1,
+      human: 'white',
+      rating: 900,
+      autoPlay: false,
+      moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'],
+      finished: true,
+      resultText: 'Checkmate. I win.',
+    })
+    const user = userEvent.setup()
+    render(<App deps={{ createEngine: () => createFakeEngine(), speaker: silentSpeaker() }} />)
+    await user.click(screen.getByRole('button', { name: 'Previous Games' }))
+    expect(screen.getByText('Checkmate. I win.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Review game/ }))
+    expect(await screen.findByTestId('accuracy-table')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Qh4#/ })).toBeInTheDocument()
   })
 })

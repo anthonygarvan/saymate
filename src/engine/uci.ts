@@ -24,6 +24,8 @@ export function parseScore(line: string): EngineScore {
 }
 
 export function parseBestMove(line: string): string | null {
+  const none = line.match(/^bestmove \(none\)/)
+  if (none) return ''
   const match = line.match(/^bestmove ([a-h][1-8][a-h][1-8][qrbn]?)/)
   return match ? match[1]! : null
 }

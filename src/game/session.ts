@@ -31,15 +31,31 @@ export class GameSession {
   private speaker: Speaker
   readonly human: Side
   readonly rating: number
+  readonly autoPlay: boolean
+  private readonly maxPlies: number
+  private botThinking = false
 
-  constructor(options: { engine: ChessEngine; speaker: Speaker; human: Side; rating: number; fen?: string }) {
+  constructor(options: {
+    engine: ChessEngine
+    speaker: Speaker
+    human: Side
+    rating: number
+    fen?: string
+    /** UCI moves already played, when resuming a saved game. */
+    moves?: string[]
+    autoPlay?: boolean
+    maxPlies?: number
+  }) {
     this.engine = options.engine
     this.speaker = options.speaker
     this.human = options.human
     this.rating = options.rating
+    this.autoPlay = options.autoPlay === true
+    this.maxPlies = options.maxPlies ?? 200
     if (options.fen) {
       this.game = new ChessGame(options.fen)
     }
+    for (const uci of options.moves ?? []) this.game.applyUci(uci)
   }
 
   subscribe(listener: SessionListener): () => void {
@@ -70,12 +86,29 @@ export class GameSession {
   private async say(text: string) {
     const stayEnded = this.phase === 'ended'
     this.lastSpeech = text
+    if (this.phase === 'paused') {
+      this.emit()
+      return
+    }
+    if (this.autoPlay) {
+      if (stayEnded || this.game.isGameOver()) {
+        this.phase = 'ended'
+      } else {
+        this.phase = 'thinking'
+      }
+      this.emit()
+      return
+    }
     this.phase = 'speaking'
     this.emit()
     await this.speaker.speak(text)
+    if (this.snapshot().phase === 'paused') {
+      this.emit()
+      return
+    }
     if (stayEnded || this.game.isGameOver()) {
       this.phase = 'ended'
-    } else if (this.phase === 'speaking') {
+    } else {
       this.phase = 'listening'
     }
     this.emit()
@@ -84,15 +117,48 @@ export class GameSession {
   async start() {
     await this.engine.init()
     await this.engine.setPlayStrength(this.rating)
-    const side = this.human === 'white' ? 'White' : 'Black'
-    await this.say(`Game start. You are ${side}. Rating ${this.rating}.`)
-    if (this.phase === 'paused' || this.phase === 'ended') return
-    if (this.human === 'black') {
-      await this.playBotMove()
-    } else {
-      this.phase = 'listening'
-      this.emit()
+    if (this.autoPlay) {
+      await this.say(`Auto game. Both sides play at rating ${this.rating}.`)
+      if (this.snapshot().phase === 'paused') return
+      if (await this.finishIfOver()) return
+      await this.playAutoLoop()
+      return
     }
+    const side = this.human === 'white' ? 'White' : 'Black'
+    const last = this.game.history.at(-1)
+    await this.say(
+      last
+        ? `Game resumed. You are ${side}. Rating ${this.rating}. Last move: ${narrateMove(last.move)}.`
+        : `Game start. You are ${side}. Rating ${this.rating}.`,
+    )
+    if (this.phase === 'paused' || this.phase === 'ended') return
+    await this.continuePlay()
+  }
+
+  /** Hand the turn to whoever should act next. */
+  private async continuePlay() {
+    if (this.game.isGameOver()) {
+      await this.finishIfOver()
+      return
+    }
+    if (this.botThinking) {
+      // A search from before the pause is still running and will play its move.
+      this.phase = 'thinking'
+      this.emit()
+      return
+    }
+    if (this.autoPlay) {
+      this.phase = 'thinking'
+      this.emit()
+      await this.playAutoLoop()
+      return
+    }
+    if (this.game.turn() !== this.human) {
+      await this.playBotMove()
+      return
+    }
+    this.phase = 'listening'
+    this.emit()
   }
 
   pause() {
@@ -104,16 +170,18 @@ export class GameSession {
 
   resume() {
     if (this.phase !== 'paused') return
-    this.phase = 'listening'
-    this.emit()
+    void this.continuePlay()
   }
 
   async handleUtterance(raw: string) {
+    if (this.autoPlay) return
     if (this.phase === 'paused') {
       const parsed = parseCommand(raw)
       if (parsed.ok && parsed.command.type === 'resume') {
-        this.resume()
+        this.phase = 'listening'
         await this.say('Game resumed.')
+        if (this.snapshot().phase === 'paused') return
+        await this.continuePlay()
       }
       return
     }
@@ -190,6 +258,7 @@ export class GameSession {
     const checkBit = narrateCheck(this.game.inCheck(), this.game.isCheckmate())
     await this.say(`${narrateMove(played.move)}${checkBit ? `. ${checkBit}` : ''}`)
     if (await this.finishIfOver()) return
+    if (this.snapshot().phase === 'paused') return
     await this.playBotMove()
   }
 
@@ -203,7 +272,9 @@ export class GameSession {
     } else if (this.game.isStalemate()) {
       reason = 'stalemate'
     }
-    this.resultText = narrateGameOver({ human: this.human, winner, reason })
+    this.resultText = this.autoPlay
+      ? autoGameOverText(winner, reason)
+      : narrateGameOver({ human: this.human, winner, reason })
     this.phase = 'ended'
     await this.say(this.resultText)
     this.phase = 'ended'
@@ -211,17 +282,46 @@ export class GameSession {
     return true
   }
 
+  private async playAutoLoop() {
+    while (!this.game.isGameOver() && this.phase !== 'paused' && this.phase !== 'ended') {
+      if (this.game.history.length >= this.maxPlies) {
+        this.resultText = 'The test game reached the move limit. Good game.'
+        this.phase = 'ended'
+        await this.say(this.resultText)
+        this.phase = 'ended'
+        this.emit()
+        return
+      }
+      await this.playBotMove()
+    }
+  }
+
   private async playBotMove() {
     this.phase = 'thinking'
     this.emit()
-    const uci = await this.engine.bestMove(this.game.fen(), this.rating)
+    this.botThinking = true
+    const uci = await this.engine.bestMove(this.game.fen(), this.rating).finally(() => {
+      this.botThinking = false
+    })
     if (!uci) {
+      if (this.autoPlay) {
+        this.resultText = 'I could not find a move.'
+        this.phase = 'ended'
+      }
       await this.say('I could not find a move.')
       return
     }
     const played = this.game.applyUci(uci)
     const checkBit = narrateCheck(this.game.inCheck(), this.game.isCheckmate())
     await this.say(`${narrateMove(played.move)}${checkBit ? `. ${checkBit}` : ''}`)
+    if (this.snapshot().phase === 'paused') return
     await this.finishIfOver()
   }
+}
+
+function autoGameOverText(winner: Side | null, reason: 'checkmate' | 'stalemate' | 'draw'): string {
+  if (reason === 'stalemate') return 'Stalemate. The test game is a draw.'
+  if (reason === 'draw') return 'The test game is a draw.'
+  const side = winner === 'black' ? 'Black' : 'White'
+  return `${side} wins by checkmate.`
 }

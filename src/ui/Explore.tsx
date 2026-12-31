@@ -1,5 +1,5 @@
 import { ChessBoard } from './ChessBoard.tsx'
-import { fenAtExplorePly, selectExploreLine, stepExplore, type ExploreState } from '../review/explore.ts'
+import { fenAtExplorePly, jumpExplore, selectExploreLine, stepExplore, type ExploreState } from '../review/explore.ts'
 import type { Side } from '../chess/types.ts'
 
 type Props = {
@@ -43,14 +43,26 @@ export function Explore({ state, orientation, onChange, onBack }: Props) {
       </div>
       <ol className="explore-lines">
         {state.lines.map((entry, index) => (
-          <li key={entry.multipv}>
+          <li key={entry.multipv} className={index === state.selected ? 'selected' : ''}>
             <button
               type="button"
-              className={index === state.selected ? 'selected' : ''}
+              className="line-score"
+              aria-label={`Line ${entry.multipv}, score ${entry.scoreLabel}`}
               onClick={() => onChange(selectExploreLine(state, index))}
             >
-              {entry.multipv}. {entry.scoreLabel} {entry.sanMoves.join(' ')}
+              {entry.multipv}. {entry.scoreLabel}
             </button>
+            {entry.sanMoves.map((san, move) => (
+              <button
+                key={move}
+                type="button"
+                className="line-move"
+                aria-current={index === state.selected && state.ply === move + 1 ? 'step' : undefined}
+                onClick={() => onChange(jumpExplore(state, index, move + 1))}
+              >
+                {san}
+              </button>
+            ))}
           </li>
         ))}
       </ol>

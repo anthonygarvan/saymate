@@ -35,28 +35,33 @@ export function createStockfishClient(options: StockfishClientOptions = {}): Che
     ensureWorker().postMessage(command)
   }
 
-  const waitFor = (predicate: (line: string) => boolean, collect?: (line: string) => void) => {
+  const listen = (predicate: (line: string) => boolean, collect?: (line: string) => void) => {
     const active = ensureWorker()
     return new Promise<void>((resolve) => {
-      const onMessage = (event: MessageEvent<string>) => {
-        const line = String(event.data)
-        collect?.(line)
-        if (predicate(line)) {
-          active.onmessage = null
-          resolve()
+      active.onmessage = (event: MessageEvent<string>) => {
+        for (const raw of String(event.data).split(/\r?\n/)) {
+          const line = raw.trim()
+          if (!line) continue
+          collect?.(line)
+          if (predicate(line)) {
+            active.onmessage = null
+            resolve()
+            return
+          }
         }
       }
-      active.onmessage = onMessage
     })
   }
 
   const init = () => {
     if (ready) return ready
     ready = (async () => {
+      const uciReady = listen((line) => line === 'uciok')
       send('uci')
-      await waitFor((line) => line === 'uciok')
+      await uciReady
+      const engineReady = listen((line) => line === 'readyok')
       send('isready')
-      await waitFor((line) => line === 'readyok')
+      await engineReady
     })()
     return ready
   }
@@ -76,18 +81,20 @@ export function createStockfishClient(options: StockfishClientOptions = {}): Che
     send(`position fen ${fen}`)
     const latest = new Map<number, EngineLine>()
     let bestMove = ''
-    send(go)
-    await waitFor(
+    const finished = listen(
       (line) => {
         const parsed = parseBestMove(line)
-        if (parsed) bestMove = parsed
-        return Boolean(parsed)
+        if (parsed === null) return false
+        bestMove = parsed
+        return true
       },
       (line) => {
         const info = parseInfoLine(line)
         if (info) latest.set(info.multipv, info)
       },
     )
+    send(go)
+    await finished
     const lines = [...latest.values()].sort((a, b) => a.multipv - b.multipv)
     return { bestMove, lines }
   }

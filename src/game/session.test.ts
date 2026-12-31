@@ -194,4 +194,234 @@ describe('GameSession', () => {
     await stuck.start()
     expect(speaker.lines.at(-1)).toMatch(/could not find a move/)
   })
+
+  it('auto-plays both sides through to reviewable endings', async () => {
+    const speaker = silentSpeaker()
+    const foolsMate = new GameSession({
+      engine: createFakeEngine(['f2f3', 'e7e5', 'g2g4', 'd8h4']),
+      speaker,
+      human: 'white',
+      rating: 800,
+      autoPlay: true,
+    })
+    await foolsMate.start()
+    expect(foolsMate.game.isCheckmate()).toBe(true)
+    expect(foolsMate.phase).toBe('ended')
+    expect(foolsMate.resultText).toMatch(/Black wins/)
+    await foolsMate.handleUtterance('pawn e2 to e4')
+    expect(foolsMate.game.movesSan()).toHaveLength(4)
+
+    const whiteMate = new GameSession({
+      engine: createFakeEngine(['f7f8']),
+      speaker,
+      human: 'black',
+      rating: 1000,
+      fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1',
+      autoPlay: true,
+    })
+    await whiteMate.start()
+    expect(whiteMate.resultText).toMatch(/White wins/)
+
+    const stale = new GameSession({
+      engine: createFakeEngine(['b2b6']),
+      speaker,
+      human: 'white',
+      rating: 1000,
+      fen: 'k7/8/8/8/8/8/1Q6/7K w - - 0 1',
+      autoPlay: true,
+    })
+    await stale.start()
+    expect(stale.resultText).toMatch(/Stalemate/)
+
+    const draw = new GameSession({
+      engine: createFakeEngine(['e1d1']),
+      speaker,
+      human: 'white',
+      rating: 1000,
+      fen: '4k3/8/8/8/8/8/4P3/4K3 w - - 99 80',
+      autoPlay: true,
+    })
+    await draw.start()
+    expect(draw.resultText).toMatch(/draw/)
+
+    const limited = new GameSession({
+      engine: createFakeEngine(['e2e4', 'e7e5']),
+      speaker,
+      human: 'white',
+      rating: 1000,
+      autoPlay: true,
+      maxPlies: 1,
+    })
+    await limited.start()
+    expect(limited.resultText).toMatch(/move limit/)
+
+    const alreadyOver = new GameSession({
+      engine: createFakeEngine(),
+      speaker,
+      human: 'white',
+      rating: 1000,
+      fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1',
+      autoPlay: true,
+    })
+    await alreadyOver.start()
+    expect(alreadyOver.phase).toBe('ended')
+
+    const stuck = new GameSession({
+      engine: {
+        ...createFakeEngine(),
+        async bestMove() {
+          return ''
+        },
+      },
+      speaker,
+      human: 'white',
+      rating: 1000,
+      autoPlay: true,
+    })
+    await stuck.start()
+    expect(stuck.phase).toBe('ended')
+    expect(stuck.resultText).toMatch(/could not find a move/)
+  })
+
+  it('does not start auto play while paused', async () => {
+    const session = new GameSession({
+      engine: createFakeEngine(['e2e4']),
+      speaker: silentSpeaker(),
+      human: 'white',
+      rating: 1100,
+      autoPlay: true,
+    })
+    session.pause()
+    await session.start()
+    expect(session.phase).toBe('paused')
+    expect(session.game.movesSan()).toEqual([])
+  })
+
+  it('does not wait for speech during auto play', async () => {
+    const speaker = silentSpeaker()
+    const session = new GameSession({
+      engine: createFakeEngine(['f2f3', 'e7e5', 'g2g4', 'd8h4']),
+      speaker,
+      human: 'white',
+      rating: 1100,
+      autoPlay: true,
+    })
+    await session.start()
+    expect(speaker.lines).toEqual([])
+    expect(session.lastSpeech).toMatch(/Black wins/)
+    expect(session.phase).toBe('ended')
+  })
+
+  it('pauses and resumes an auto-played game', async () => {
+    const engine = createFakeEngine(['e2e4', 'e7e5', 'g1f3', 'b8c6'])
+    const bestMove = engine.bestMove.bind(engine)
+    engine.bestMove = async (fen, rating) => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      return bestMove(fen, rating)
+    }
+    const session = new GameSession({
+      engine,
+      speaker: silentSpeaker(),
+      human: 'white',
+      rating: 1100,
+      autoPlay: true,
+      maxPlies: 2,
+    })
+    const startPromise = session.start()
+    await vi.waitFor(() => {
+      expect(session.phase).toBe('thinking')
+    })
+    session.pause()
+    await startPromise
+    expect(session.phase).toBe('paused')
+    session.resume()
+    await vi.waitFor(() => {
+      expect(session.phase).toBe('ended')
+    })
+    expect(session.game.movesSan().length).toBeGreaterThan(0)
+  })
+
+  it('resumes a saved game on either side to move', async () => {
+    const speaker = silentSpeaker()
+    const humanToMove = new GameSession({
+      engine: createFakeEngine(['b8c6']),
+      speaker,
+      human: 'white',
+      rating: 1200,
+      moves: ['e2e4', 'e7e5'],
+    })
+    await humanToMove.start()
+    expect(speaker.lines[0]).toMatch(/Game resumed\. You are White\..*Last move: Black moves pawn/)
+    expect(humanToMove.phase).toBe('listening')
+    await humanToMove.handleUtterance('knight to f3')
+    expect(humanToMove.game.movesSan()).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+
+    const botToMove = new GameSession({
+      engine: createFakeEngine(['e7e5']),
+      speaker,
+      human: 'white',
+      rating: 1200,
+      moves: ['e2e4'],
+    })
+    await botToMove.start()
+    expect(botToMove.game.movesSan()).toEqual(['e4', 'e5'])
+    expect(botToMove.phase).toBe('listening')
+  })
+
+  it('stays paused when paused while a move is read out, then lets the bot reply', async () => {
+    const speaker = silentSpeaker()
+    const session = new GameSession({ engine: createFakeEngine(['e7e5']), speaker, human: 'white', rating: 1200 })
+    await session.start()
+    speaker.speak = async () => session.pause()
+    await session.handleUtterance('pawn e2 to e4')
+    expect(session.phase).toBe('paused')
+    expect(session.game.movesSan()).toEqual(['e4'])
+
+    await session.handleUtterance('resume game')
+    expect(session.phase).toBe('paused')
+
+    speaker.speak = async () => undefined
+    session.resume()
+    await vi.waitFor(() => expect(session.phase).toBe('listening'))
+    expect(session.game.movesSan()).toEqual(['e4', 'e5'])
+  })
+
+  it('does not start a second bot move when resumed mid-search', async () => {
+    const engine = createFakeEngine()
+    const releases: Array<(uci: string) => void> = []
+    engine.bestMove = () => new Promise((resolve) => releases.push(resolve))
+    const session = new GameSession({ engine, speaker: silentSpeaker(), human: 'black', rating: 1200 })
+    const starting = session.start()
+    await vi.waitFor(() => expect(releases).toHaveLength(1))
+    session.pause()
+    session.resume()
+    expect(session.phase).toBe('thinking')
+    releases[0]!('e2e4')
+    await starting
+    expect(releases).toHaveLength(1)
+    expect(session.game.movesSan()).toEqual(['e4'])
+    expect(session.phase).toBe('listening')
+  })
+
+  it('ends the game on resume when the bot mated during the pause', async () => {
+    const engine = createFakeEngine()
+    let release: ((uci: string) => void) | undefined
+    engine.bestMove = () => new Promise((resolve) => (release = resolve))
+    const session = new GameSession({
+      engine,
+      speaker: silentSpeaker(),
+      human: 'white',
+      rating: 1200,
+      moves: ['f2f3', 'e7e5', 'g2g4'],
+    })
+    const starting = session.start()
+    await vi.waitFor(() => expect(release).toBeDefined())
+    session.pause()
+    release!('d8h4')
+    await starting
+    expect(session.phase).toBe('paused')
+    session.resume()
+    await vi.waitFor(() => expect(session.phase).toBe('ended'))
+    expect(session.resultText).toMatch(/checkmate/i)
+  })
 })

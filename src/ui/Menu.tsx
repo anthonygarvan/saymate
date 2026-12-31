@@ -6,15 +6,17 @@ type Props = {
   settings: GameSettings
   onChange: (settings: GameSettings) => void
   onStart: () => void
+  onPreviousGames: () => void
+  autoPlay?: boolean
 }
 
-export function Menu({ settings, onChange, onStart }: Props) {
+export function Menu({ settings, onChange, onStart, onPreviousGames, autoPlay = false }: Props) {
   const speechOk = speechRecognitionSupported()
 
   return (
     <main className="menu">
       <h1>Saymate</h1>
-      <p className="lede">Audio-first chess for distraction-free play on IRL boards.</p>
+      <p className="lede">Audio-first chessbot for distraction free play on IRL boards.</p>
 
       <div className="field">
         <span>Rating</span>
@@ -52,13 +54,16 @@ export function Menu({ settings, onChange, onStart }: Props) {
         </select>
       </label>
 
-      {!speechOk && (
+      {!speechOk && !autoPlay && (
         <p className="warn" role="status">
           Speech recognition is unavailable in this browser. Use Chrome, Edge, or Firefox and allow the microphone.
         </p>
       )}
 
       <div className="footer">
+        <button type="button" className="cta outline" onClick={onPreviousGames}>
+          Previous Games
+        </button>
         <button type="button" className="cta" onClick={onStart}>
           Start Game
         </button>

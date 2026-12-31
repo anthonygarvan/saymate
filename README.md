@@ -1,6 +1,6 @@
 # Saymate
 
-Audio-first chess for distraction-free play on IRL boards.
+Audio-first chessbot for distraction free play on IRL boards.
 
 Saymate is an audio-first chess app for playing on a physical board. You speak your moves, Stockfish answers out loud, and the phone or computer can sit beside the board instead of replacing it.
 
@@ -40,13 +40,17 @@ Pause the game to open **View Board**, **Commands**, or **Quit to Main Menu**. R
 
 Other spoken commands include `repeat`, `pause game`, `start a new game`, and `forfeit`. Unrecognized speech is ignored. Illegal moves are rejected out loud.
 
+To QA post-game analysis, open `/?randomTestGame=true`, choose a rating, and start. Both sides play engine moves at that rating, then the review screen opens.
+
 Speech recognition needs a browser with the Web Speech API and microphone permission. On many browsers, speech recognition is handled by the browser vendor’s service, so audio may leave the device for transcription. The chess engine itself runs locally as WebAssembly.
 
 ## How a game works
 
 Saymate listens while it is your turn, applies a legal spoken move, then asks Stockfish for a reply. Ratings at or above 1320 use Stockfish’s UCI Elo limit. Lower ratings use a weaker skill level, shallower search, and a mix of candidate moves.
 
-After the game, review uses a stronger engine search. Each move is labeled Best, Great, Good, Inaccuracy, Mistake, or Blunder, with separate accuracy for you and the bot. Explore mode shows the next lines from a chosen position.
+After the game, review searches each position once and labels every move Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, or Blunder, using Chess.com's published expected-points cutoffs, with separate accuracy for you and the bot. Explore mode is on demand: tapping a reviewed move loads the five next-best lines from that position, and tapping any move in a line shows the board after it.
+
+The 10 most recent games are kept in the browser's local storage. Previous Games in the menu reviews finished games and resumes unfinished ones.
 
 ## Develop
 
@@ -96,3 +100,5 @@ Point `chessbot.tonygarvan.dev` at the App Platform hostname with a CNAME.
 Saymate is free software under the [GNU General Public License v3.0 or later](LICENSE).
 
 That license is required because the app distributes Stockfish, which is GPL-3.0. Third-party components and their licenses are listed in [NOTICE](NOTICE).
+
+In memory of Andrew Watts.

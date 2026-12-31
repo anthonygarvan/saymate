@@ -20,3 +20,13 @@ React and React DOM
 Open Sans, via @fontsource/open-sans
   License: SIL Open Font License 1.1
   https://fonts.google.com/specimen/Open+Sans
+
+Review icons: Font Awesome Free, via react-icons
+  License: CC BY 4.0 (icons), MIT (react-icons)
+  https://fontawesome.com/license/free
+  https://github.com/react-icons/react-icons
+
+Face palm icon: Fluent Emoji, by Microsoft
+  License: MIT
+  https://github.com/microsoft/fluentui-emoji
+

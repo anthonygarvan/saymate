@@ -32,7 +32,7 @@ select {
   min-height: 3rem;
 }
 
-.menu, .play, .review, .explore {
+.menu, .play, .review, .explore, .history {
   min-height: 100dvh;
   width: 100%;
   max-width: 28rem;
@@ -74,7 +74,7 @@ h1 {
   font-size: 1.35rem;
 }
 
-.stepper button, .review-head button, .modal button, .explore button, .review-moves button, .explore-lines button {
+.stepper button, .review-head button, .modal button, .explore button, .review-moves button, .saved-games button {
   background: transparent;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -107,6 +107,13 @@ h1 {
   font-size: 1.2rem;
   font-weight: 700;
   min-height: 3.25rem;
+}
+
+.cta.outline {
+  margin-bottom: 0.75rem;
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
 }
 
 .warn { color: #d7c48a; }
@@ -233,8 +240,8 @@ h1 {
 
 .summary { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; }
 .summary th, .summary td { text-align: left; padding: 0.4rem 0.3rem; border-bottom: 1px solid var(--line); }
-.review-moves, .explore-lines, .move-list { padding-left: 0; list-style: none; }
-.review-moves button, .explore-lines button {
+.review-moves, .explore-lines, .saved-games { padding-left: 0; list-style: none; }
+.review-moves button {
   width: 100%;
   display: flex;
   justify-content: space-between;
@@ -249,5 +256,38 @@ h1 {
   width: auto;
   flex: 1;
 }
-.explore-lines .selected { border-color: var(--accent); }
-.label { color: var(--accent); }
+.explore-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  padding: 0.35rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.explore-lines li.selected { border-color: var(--accent); }
+.explore-lines button {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.5rem;
+  border-color: transparent;
+}
+.explore-lines .line-score { color: var(--muted); }
+.explore-lines [aria-current] { background: var(--accent); color: #08110c; font-weight: 600; }
+
+.label { display: inline-flex; align-items: center; gap: 0.5rem; }
+.label-icon { display: inline-flex; font-size: 1.15rem; color: var(--accent); }
+.label-icon.inaccuracy, .label-icon.mistake { color: #f2c94c; }
+.label-icon.blunder { font-size: 1.4rem; margin: 0 -0.125rem; color: #f0705f; }
+
+.history h1 { font-size: 1.75rem; }
+.saved-games li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-games div { display: flex; flex-direction: column; gap: 0.15rem; }
+.saved-games span { color: var(--muted); font-size: 0.92rem; }
+.saved-games .resume { border-color: var(--accent); color: var(--accent); }

@@ -1,20 +1,35 @@
-import type { GameReview } from '../review/analyzeGame.ts'
+import type { GameReview, ReviewProgress } from '../review/analyzeGame.ts'
 import type { ReviewedMove } from '../review/accuracy.ts'
 import { MOVE_LABELS } from '../review/classify.ts'
+import { LabelIcon } from './LabelIcon.tsx'
 
 type Props = {
   review: GameReview | null
   loading: boolean
+  progress?: ReviewProgress | null
+  error?: string | null
   onExplore: (move: ReviewedMove) => void
   onMenu: () => void
 }
 
-export function Review({ review, loading, onExplore, onMenu }: Props) {
+export function Review({ review, loading, progress, error, onExplore, onMenu }: Props) {
   if (loading || !review) {
     return (
       <main className="review">
         <h1>Review</h1>
-        <p>Analyzing the game…</p>
+        {error ? (
+          <>
+            <p>{error}</p>
+            <button type="button" onClick={onMenu}>
+              Menu
+            </button>
+          </>
+        ) : (
+          <p>
+            Analyzing the game…
+            {progress ? ` ${progress.done}/${progress.total}` : ''}
+          </p>
+        )}
       </main>
     )
   }
@@ -46,7 +61,12 @@ export function Review({ review, loading, onExplore, onMenu }: Props) {
           </tr>
           {MOVE_LABELS.map((label) => (
             <tr key={label}>
-              <th>{label}</th>
+              <th>
+                <span className="label">
+                  <LabelIcon label={label} />
+                  {label}
+                </span>
+              </th>
               <td>{summary.humanCounts[label]}</td>
               <td>{summary.botCounts[label]}</td>
             </tr>
@@ -61,7 +81,10 @@ export function Review({ review, loading, onExplore, onMenu }: Props) {
               <span>
                 {move.ply}. {move.san}
               </span>
-              <span className={`label ${move.label.toLowerCase()}`}>{move.label}</span>
+              <span className="label">
+                {move.label}
+                <LabelIcon label={move.label} />
+              </span>
             </button>
           </li>
         ))}

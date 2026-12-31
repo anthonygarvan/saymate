@@ -39,6 +39,7 @@ test('menu, play HUD, and board modal', async ({ page }) => {
   expect(pauseBox && viewport && pauseBox.y).toBeGreaterThan(viewport.height * 0.55)
   await page.getByRole('button', { name: 'View Board' }).click()
   await expect(page.getByRole('dialog', { name: 'Board view' })).toBeVisible()
+  await expect(page.locator('.move-list')).toHaveCount(0)
   const square = await page.locator('.square').first().boundingBox()
   expect(square).toBeTruthy()
   expect(Math.abs(square!.width - square!.height)).toBeLessThan(1)
@@ -52,6 +53,24 @@ test('menu, play HUD, and board modal', async ({ page }) => {
   await page.getByRole('button', { name: 'Commands' }).click()
   await expect(page.getByRole('dialog', { name: 'Commands' })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
+})
+
+test('random test game auto-plays into review', async ({ page }) => {
+  await page.goto('/?e2e=1&randomTestGame=true')
+  await expect(page.getByText('Audio-first chessbot for distraction free play on IRL boards.')).toBeVisible()
+  await page.getByRole('button', { name: 'Start Game' }).click()
+  await expect(page.getByTestId('accuracy-table')).toBeVisible({ timeout: 20000 })
+})
+
+test('an unfinished game survives a reload and can be resumed', async ({ page }) => {
+  await page.goto('/?e2e=1')
+  await page.getByLabel('Side').selectOption('black')
+  await page.getByRole('button', { name: 'Start Game' }).click()
+  await expect(page.getByText(/White moves pawn/)).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Previous Games' }).click()
+  await page.getByRole('button', { name: /Resume game/ }).click()
+  await expect(page.getByText(/Game resumed. You are Black/)).toBeVisible()
 })
 
 test('built assets include the manifest and stockfish wasm', async ({ request }) => {

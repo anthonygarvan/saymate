@@ -22,6 +22,7 @@ describe('uci', () => {
     expect(parseScore('score mate -3').mate).toBe(-3)
     expect(parseScore('nothing').cp).toBe(0)
     expect(parseBestMove('bestmove e2e4 ponder e7e5')).toBe('e2e4')
+    expect(parseBestMove('bestmove (none)')).toBe('')
     expect(parseBestMove('info')).toBeNull()
     expect(scoreToCp({ mate: 3 })).toBeGreaterThan(9000)
     expect(scoreToCp({ mate: -2 })).toBeLessThan(-9000)
@@ -131,6 +132,24 @@ describe('stockfish client', () => {
     engine.dispose()
   })
 
+  it('finishes when the engine reports no legal move', async () => {
+    const worker: WorkerLike = {
+      onmessage: null,
+      terminate() {},
+      postMessage(message: string) {
+        if (message === 'uci') worker.onmessage?.({ data: 'id name mock\r\n\r\nuciok\r\n' } as MessageEvent<string>)
+        if (message === 'isready') worker.onmessage?.({ data: 'readyok' } as MessageEvent<string>)
+        if (message.startsWith('go')) {
+          worker.onmessage?.({ data: 'info depth 1 score mate 0\n\nbestmove (none)\n' } as MessageEvent<string>)
+        }
+      },
+    }
+    const engine = createStockfishClient({ workerFactory: () => worker })
+    const analysis = await engine.analyze('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')
+    expect(analysis.bestMove).toBe('')
+    engine.dispose()
+  })
+
   it('constructs a real Worker when no factory is given', async () => {
     const worker = createMockWorker()
     vi.stubGlobal(
@@ -138,9 +157,7 @@ describe('stockfish client', () => {
       class {
         onmessage: WorkerLike['onmessage'] = null
         constructor() {
-          queueMicrotask(() => {
-            worker.onmessage = (event) => this.onmessage?.(event)
-          })
+          worker.onmessage = (event) => this.onmessage?.(event)
         }
         postMessage(message: string) {
           worker.postMessage(message)

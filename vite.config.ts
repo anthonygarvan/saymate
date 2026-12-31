@@ -12,9 +12,9 @@ export default defineConfig({
       manifest: {
         name: 'Saymate',
         short_name: 'Saymate',
-        description: 'Audio-first chess for distraction-free play on IRL boards.',
-        theme_color: '#0b0e0c',
-        background_color: '#0b0e0c',
+        description: 'Audio-first chessbot for distraction free play on IRL boards.',
+        theme_color: '#000000',
+        background_color: '#000000',
         display: 'standalone',
         start_url: '/',
         scope: '/',

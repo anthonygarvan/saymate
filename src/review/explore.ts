@@ -70,6 +70,11 @@ export function stepExplore(state: ExploreState, delta: number): ExploreState {
   return { ...state, ply: Math.max(0, Math.min(max, state.ply + delta)) }
 }
 
+/** Show the board right after move `ply` (1-based) of the given line. */
+export function jumpExplore(state: ExploreState, index: number, ply: number): ExploreState {
+  return stepExplore(selectExploreLine(state, index), ply)
+}
+
 export function selectExploreLine(state: ExploreState, index: number): ExploreState {
   const selected = Math.max(0, Math.min(state.lines.length - 1, index))
   return { ...state, selected, ply: 0 }

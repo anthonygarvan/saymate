@@ -4,7 +4,8 @@ import { createFakeEngine } from '../engine/fakeEngine.ts'
 import { categoryCounts, gameAccuracy, moveAccuracy, reviewSummary } from './accuracy.ts'
 import { analyzeGame } from './analyzeGame.ts'
 import { classifyMove } from './classify.ts'
-import { fenAtExplorePly, formatScore, loadExplore, pvToSan, selectExploreLine, stepExplore } from './explore.ts'
+import { isSacrifice } from './sacrifice.ts'
+import { fenAtExplorePly, formatScore, jumpExplore, loadExplore, pvToSan, selectExploreLine, stepExplore } from './explore.ts'
 import { cpToWinPercent, scoreToWinPercent, winPercentDrop } from './winPercent.ts'
 
 describe('win percent and classification', () => {
@@ -19,11 +20,42 @@ describe('win percent and classification', () => {
     expect(winPercentDrop(40, 60)).toBe(0)
     expect(classifyMove({ playedUci: 'e2e4', bestUci: 'e2e4', winBefore: 50, winAfter: 50, secondBestWin: 30 })).toBe('Great')
     expect(classifyMove({ playedUci: 'e2e4', bestUci: 'e2e4', winBefore: 50, winAfter: 50 })).toBe('Best')
-    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 49 })).toBe('Best')
-    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 46 })).toBe('Good')
-    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 43 })).toBe('Inaccuracy')
-    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 38 })).toBe('Mistake')
-    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 20 })).toBe('Blunder')
+    // Chess.com cutoffs: 0.02 / 0.05 / 0.10 / 0.20 expected points, i.e. 2 / 5 / 10 / 20 win%.
+    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 48 })).toBe('Excellent')
+    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 45 })).toBe('Good')
+    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 40 })).toBe('Inaccuracy')
+    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 30 })).toBe('Mistake')
+    expect(classifyMove({ playedUci: 'd2d4', bestUci: 'e2e4', winBefore: 50, winAfter: 29 })).toBe('Blunder')
+  })
+})
+
+describe('brilliant moves', () => {
+  const play = (fen: string, uci: string) => new ChessGame(fen).applyUci(uci)
+
+  it('spots offered material but not trades, defended pieces, or promotions', () => {
+    const italian = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1'
+    expect(isSacrifice(play(italian, 'c4f7'))).toBe(true)
+    expect(isSacrifice(play(italian, 'd2d3'))).toBe(false)
+    // Knight takes a knight and is recaptured: an even trade.
+    expect(isSacrifice(play('4k3/2p5/3n4/8/4N3/8/8/4K3 w - - 0 1', 'e4d6'))).toBe(false)
+    // A defended pawn push costs nothing.
+    expect(isSacrifice(play('3rk3/2p5/8/8/8/8/3P4/3RK3 w - - 0 1', 'd2d4'))).toBe(false)
+    // A defended rook is still lost when a pawn can take it, whichever attacker is listed first.
+    expect(isSacrifice(play('4k3/2p5/7r/8/8/3R4/8/3RK3 w - - 0 1', 'd3d6'))).toBe(true)
+    expect(isSacrifice(play('3rk3/2p5/8/8/8/3R4/8/3RK3 w - - 0 1', 'd3d6'))).toBe(true)
+    expect(isSacrifice(play('1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1', 'a7a8q'))).toBe(false)
+  })
+
+  it('needs a sound sacrifice that was a real choice', () => {
+    const base = { playedUci: 'c4f7', bestUci: 'c4f7', winBefore: 70, winAfter: 70, secondBestWin: 55, sacrifice: true }
+    expect(classifyMove(base)).toBe('Brilliant')
+    expect(classifyMove({ ...base, sacrifice: false, secondBestWin: 50 })).toBe('Great')
+    expect(classifyMove({ ...base, sacrifice: false })).toBe('Best')
+    expect(classifyMove({ ...base, winBefore: 30, winAfter: 30, secondBestWin: 25 })).toBe('Best')
+    expect(classifyMove({ ...base, winBefore: 97, winAfter: 97, secondBestWin: 95 })).toBe('Best')
+    expect(classifyMove({ ...base, secondBestWin: undefined })).toBe('Best')
+    expect(classifyMove({ ...base, bestUci: 'e1g1', winAfter: 68, secondBestWin: 55 })).toBe('Brilliant')
+    expect(classifyMove({ ...base, bestUci: 'e1g1', winAfter: 40 })).toBe('Blunder')
   })
 })
 
@@ -55,9 +87,84 @@ describe('analyze and explore', () => {
     const game = new ChessGame()
     game.applyUci('e2e4')
     game.applyUci('e7e5')
-    const review = await analyzeGame(game, createFakeEngine(), 'white')
+    const fake = createFakeEngine()
+    let analyzeCalls = 0
+    const counting = {
+      ...fake,
+      async analyze(fen: string, options?: { depth?: number; movetime?: number; multipv?: number }) {
+        analyzeCalls += 1
+        expect(options?.multipv).toBe(2)
+        return fake.analyze(fen, options)
+      },
+    }
+    const progress: Array<{ done: number; total: number }> = []
+    const review = await analyzeGame(game, counting, 'white', (entry) => progress.push(entry))
     expect(review.moves).toHaveLength(2)
+    expect(analyzeCalls).toBe(3)
+    expect(progress.at(-1)).toEqual({ done: 3, total: 3 })
     expect(review.summary.humanAccuracy).toBeGreaterThan(0)
+
+    const mate = new ChessGame()
+    mate.applyUci('f2f3')
+    mate.applyUci('e7e5')
+    mate.applyUci('g2g4')
+    mate.applyUci('d8h4')
+    const mateReview = await analyzeGame(mate, createFakeEngine(), 'white')
+    expect(mateReview.moves).toHaveLength(4)
+    expect(mateReview.winPercents.at(-1)).toBe(0)
+
+    const blackMated = new ChessGame('r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4')
+    expect(blackMated.isCheckmate()).toBe(true)
+    const blackMateReview = await analyzeGame(blackMated, createFakeEngine(), 'black')
+    expect(blackMateReview.winPercents).toEqual([100])
+
+    const stalemate = new ChessGame('7k/5K2/6Q1/8/8/8/8/8 b - - 0 1')
+    expect(stalemate.isDraw()).toBe(true)
+    const stalemateReview = await analyzeGame(stalemate, createFakeEngine(), 'white')
+    expect(stalemateReview.winPercents).toEqual([50])
+
+    const drawn = new ChessGame()
+    const drawnReview = await analyzeGame(drawn, createFakeEngine(), 'black')
+    expect(drawnReview.moves).toHaveLength(0)
+    expect(drawnReview.winPercents).toHaveLength(1)
+
+    const scored = {
+      ...createFakeEngine(),
+      async analyze(fen: string) {
+        const turn = fen.split(' ')[1]
+        return {
+          bestMove: turn === 'w' ? 'e2e4' : '',
+          lines: [
+            { multipv: 1, score: { mate: 3 }, pv: turn === 'w' ? ['e2e4'] : ['e7e5'] },
+            { multipv: 2, score: { cp: 40 }, pv: ['d2d4'] },
+          ],
+        }
+      },
+    }
+    const scoredReview = await analyzeGame(game, scored, 'white')
+    expect(scoredReview.moves[0]?.winBefore).toBeGreaterThan(90)
+    expect(scoredReview.moves[1]?.winBefore).toBeGreaterThan(90)
+
+    const pvOnly = {
+      ...createFakeEngine(),
+      async analyze() {
+        return { bestMove: '', lines: [{ multipv: 1, score: { cp: 10 }, pv: ['e2e4'] }] }
+      },
+    }
+    const pvReview = await analyzeGame(game, pvOnly, 'white')
+    expect(pvReview.moves[0]?.label).toBe('Best')
+
+    const emptyScore = {
+      ...createFakeEngine(),
+      async analyze(fen: string) {
+        return {
+          bestMove: fen.split(' ')[1] === 'w' ? 'e2e4' : 'e7e5',
+          lines: [{ multipv: 1, score: {}, pv: [fen.split(' ')[1] === 'w' ? 'e2e4' : 'e7e5'] }],
+        }
+      },
+    }
+    const emptyScoreReview = await analyzeGame(game, emptyScore, 'white')
+    expect(emptyScoreReview.moves[1]?.winBefore).toBeCloseTo(50, 0)
 
     const explore = await loadExplore(game.cloneAtPly(0).fen(), createFakeEngine())
     expect(explore.lines.length).toBeGreaterThan(0)
@@ -65,6 +172,8 @@ describe('analyze and explore', () => {
     const stepped = stepExplore(explore, 1)
     expect(fenAtExplorePly(stepped)).not.toBe(explore.fen)
     expect(stepExplore(stepped, -5).ply).toBe(0)
+    expect(jumpExplore(explore, 0, 1)).toEqual(stepped)
+    expect(jumpExplore({ ...stepped, selected: 0 }, 1, 0)).toMatchObject({ selected: 1, ply: 0 })
     expect(selectExploreLine(explore, 99).selected).toBe(explore.lines.length - 1)
     expect(selectExploreLine(explore, -3).selected).toBe(0)
     expect(pvToSan(explore.fen, explore.lines[0]!.uciMoves, 10).length).toBeGreaterThan(0)

@@ -1,11 +1,23 @@
+// Rasterizes the mesh-head mic pawn into the PWA icons. Geometry matches public/favicon.svg,
+// drawn on a square so the maskable crop still shows the whole pawn.
 import { deflateSync } from 'node:zlib'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const dest = join(root, 'public', 'icons')
+const dest = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons')
 mkdirSync(dest, { recursive: true })
+
+const GREEN = [61, 204, 122, 255]
+const BLACK = [0, 0, 0, 255]
+const MESH = [
+  [18, 15, 36, 33],
+  [22, 11, 40, 29],
+  [26, 7, 44, 25],
+  [46, 15, 28, 33],
+  [42, 11, 24, 29],
+  [38, 7, 20, 25],
+]
 
 function crc32(buf) {
   let c = ~0
@@ -45,37 +57,68 @@ function png(size, paint) {
   ihdr[8] = 8
   ihdr[9] = 6
   const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
-  return Buffer.concat([
-    sig,
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ])
+  return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
+function inCircle(x, y, cx, cy, r) {
+  const dx = x - cx
+  const dy = y - cy
+  return dx * dx + dy * dy <= r * r
+}
+
+function inRoundRect(x, y, rx, ry, w, h, radius) {
+  const cx = Math.min(Math.max(x, rx + radius), rx + w - radius)
+  const cy = Math.min(Math.max(y, ry + radius), ry + h - radius)
+  return inCircle(x, y, cx, cy, radius)
+}
+
+function inBody(x, y) {
+  // The SVG path flares from x 27–37 at y 32 out to x 19.5–44.5 at y 48.5.
+  if (y < 32 || y > 48.5) return false
+  const t = (y - 32) / 16.5
+  const left = 27 + (19.5 - 27) * t * t
+  const right = 37 + (44.5 - 37) * t * t
+  return x >= left && x <= right
+}
+
+function distToSegment(x, y, x1, y1, x2, y2) {
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const length = dx * dx + dy * dy
+  const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((x - x1) * dx + (y - y1) * dy) / length))
+  const px = x1 + t * dx - x
+  const py = y1 + t * dy - y
+  return Math.hypot(px, py)
+}
+
+function inPawn(x, y) {
+  return (
+    inCircle(x, y, 32, 19, 10.5) ||
+    inRoundRect(x, y, 21.5, 28.5, 21, 4.6, 2.3) ||
+    inBody(x, y) ||
+    inRoundRect(x, y, 16, 49.6, 32, 6, 2.6)
+  )
+}
+
+function inMesh(x, y) {
+  if (!inCircle(x, y, 32, 19, 8.6)) return false
+  return MESH.some(([x1, y1, x2, y2]) => distToSegment(x, y, x1, y1, x2, y2) <= 0.75)
+}
+
+// App icons are square. The pawn sits a little small so a circular mask still keeps it.
+const SCALE = 0.94
+const SHIFT = (64 - 64 * SCALE) / 2
+
 function paint(x, y, size) {
-  const nx = (x + 0.5) / size
-  const ny = (y + 0.5) / size
-  const bg = [18, 22, 20, 255]
-  const gold = [61, 204, 122, 255]
-  const cream = [236, 228, 210, 255]
-  const dx = nx - 0.5
-  const dy = ny - 0.52
-  const inCircle = dx * dx + dy * dy < 0.34 * 0.34
-  const inHead = (nx - 0.5) ** 2 / 0.045 + (ny - 0.34) ** 2 / 0.03 < 1
-  const inBody = nx > 0.38 && nx < 0.62 && ny > 0.4 && ny < 0.68
-  const inBase = nx > 0.32 && nx < 0.68 && ny > 0.68 && ny < 0.78
-  if (inHead || inBody || inBase) return cream
-  if (inCircle) return gold
-  return bg
+  const sx = (((x + 0.5) / size) * 64 - SHIFT) / SCALE
+  const sy = (((y + 0.5) / size) * 64 - SHIFT) / SCALE
+  if (inMesh(sx, sy)) return BLACK
+  if (inPawn(sx, sy)) return GREEN
+  return BLACK
 }
 
 for (const size of [192, 512]) {
   writeFileSync(join(dest, `icon-${size}.png`), png(size, paint))
 }
 
-writeFileSync(
-  join(root, 'public', 'favicon.svg'),
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0e0c"/><circle cx="32" cy="33" r="20" fill="#3dcc7a"/><circle cx="32" cy="22" r="7" fill="#e7eee8"/><rect x="24" y="26" width="16" height="18" rx="3" fill="#e7eee8"/><rect x="20" y="44" width="24" height="6" rx="2" fill="#e7eee8"/></svg>\n`,
-)
 console.log('Wrote PWA icons')

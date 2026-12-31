@@ -13,15 +13,20 @@ type Props = {
   speaker: Speaker
   human: Side
   rating: number
+  autoPlay?: boolean
+  /** UCI moves already played, when resuming a saved game. */
+  moves?: string[]
+  /** Called after every move and when the game ends, so it can be saved. */
+  onProgress?: (session: GameSession) => void
   onEnded: (session: GameSession) => void
   onNewGame: () => void
   onQuit: () => void
 }
 
-export function Play({ engine, speaker, human, rating, onEnded, onNewGame, onQuit }: Props) {
+export function Play({ engine, speaker, human, rating, autoPlay = false, moves, onProgress, onEnded, onNewGame, onQuit }: Props) {
   const session = useMemo(
-    () => new GameSession({ engine, speaker, human, rating }),
-    [engine, speaker, human, rating],
+    () => new GameSession({ engine, speaker, human, rating, autoPlay, moves }),
+    [engine, speaker, human, rating, autoPlay, moves],
   )
   const [snap, setSnap] = useState<SessionSnapshot>(session.snapshot())
   const [tail, setTail] = useState('')
@@ -41,12 +46,19 @@ export function Play({ engine, speaker, human, rating, onEnded, onNewGame, onQui
       },
     })
     listenerRef.current = listener
-    void session.start().then(() => listener.start())
+    void session.start().then(() => {
+      if (!autoPlay) listener.start()
+    })
     return () => {
       listener.stop()
       speaker.cancel()
     }
-  }, [session, speaker])
+  }, [session, speaker, autoPlay])
+
+  const ended = snap.phase === 'ended'
+  useEffect(() => {
+    onProgress?.(session)
+  }, [snap.moves.length, ended, onProgress, session])
 
   useEffect(() => {
     const listener = listenerRef.current
@@ -69,7 +81,17 @@ export function Play({ engine, speaker, human, rating, onEnded, onNewGame, onQui
     <main className="play">
       <VoiceMeter mode={meterMode} />
       <p className="status" data-testid="listen-status">
-        {paused ? 'Paused' : snap.phase === 'listening' ? 'Listening' : snap.phase === 'thinking' ? 'Thinking' : 'Speaking'}
+        {paused
+          ? 'Paused'
+          : autoPlay
+            ? snap.phase === 'thinking'
+              ? 'Thinking'
+              : 'Auto play'
+            : snap.phase === 'listening'
+              ? 'Listening'
+              : snap.phase === 'thinking'
+                ? 'Thinking'
+                : 'Speaking'}
       </p>
       {tail ? (
         <p className="tail" data-testid="transcript-tail">
@@ -107,7 +129,7 @@ export function Play({ engine, speaker, human, rating, onEnded, onNewGame, onQui
         </section>
       )}
       {boardOpen && (
-        <BoardModal fen={snap.fen} moves={snap.moves} orientation={human} onClose={() => setBoardOpen(false)} />
+        <BoardModal fen={snap.fen} orientation={human} onClose={() => setBoardOpen(false)} />
       )}
       {commandsOpen && <CommandsModal onClose={() => setCommandsOpen(false)} />}
       {snap.resultText === 'new-game' && (

@@ -60,8 +60,10 @@ export type CategoryCounts = Record<MoveLabel, number>
 
 export function emptyCounts(): CategoryCounts {
   return {
-    Best: 0,
+    Brilliant: 0,
     Great: 0,
+    Best: 0,
+    Excellent: 0,
     Good: 0,
     Inaccuracy: 0,
     Mistake: 0,
