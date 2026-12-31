@@ -1,0 +1,22 @@
+Saymate third-party notices
+
+Saymate itself is licensed under GPL-3.0-or-later. See LICENSE.
+
+Stockfish / stockfish.js
+  License: GPL-3.0
+  https://stockfishchess.org/
+  https://github.com/nmrugg/stockfish.js
+  The lite single-threaded WASM build is copied into public/stockfish
+  at install and build time.
+
+chess.js
+  License: BSD-2-Clause
+  https://github.com/jhlywa/chess.js
+
+React and React DOM
+  License: MIT
+  https://react.dev/
+
+Open Sans, via @fontsource/open-sans
+  License: SIL Open Font License 1.1
+  https://fonts.google.com/specimen/Open+Sans

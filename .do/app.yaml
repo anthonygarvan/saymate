@@ -1,4 +1,4 @@
-# DigitalOcean App Platform spec for the static chessbot PWA.
+# DigitalOcean App Platform spec for the static Saymate PWA.
 # Live URL: https://chessbot.tonygarvan.dev
 #
 # After the git remote exists, set github.repo (or git.repo_clone_url) to that

@@ -10,9 +10,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'stockfish/stockfish-19-lite-single.js', 'stockfish/stockfish-19-lite-single.wasm'],
       manifest: {
-        name: 'Chessbot',
-        short_name: 'Chessbot',
-        description: 'Audio-first chess against Stockfish. Speak your moves on a physical board.',
+        name: 'Saymate',
+        short_name: 'Saymate',
+        description: 'Audio-first chess for distraction-free play on IRL boards.',
         theme_color: '#0b0e0c',
         background_color: '#0b0e0c',
         display: 'standalone',

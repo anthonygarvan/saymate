@@ -1,9 +1,10 @@
 {
-  "name": "chessbot",
+  "name": "saymate",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "license": "GPL-3.0-or-later",
+  "author": "Tony Garvan",
   "scripts": {
     "postinstall": "node scripts/copy-stockfish.mjs && node scripts/make-icons.mjs",
     "dev": "node scripts/copy-stockfish.mjs && node scripts/make-icons.mjs && vite",

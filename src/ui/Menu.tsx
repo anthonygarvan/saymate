@@ -13,9 +13,8 @@ export function Menu({ settings, onChange, onStart }: Props) {
 
   return (
     <main className="menu">
-      <p className="eyebrow">Audio chess</p>
-      <h1>Chessbot</h1>
-      <p className="lede">Speak your moves on a physical board. I answer out loud.</p>
+      <h1>Saymate</h1>
+      <p className="lede">Audio-first chess for distraction-free play on IRL boards.</p>
 
       <div className="field">
         <span>Rating</span>

@@ -46,14 +46,6 @@ select {
   flex-direction: column;
 }
 
-.eyebrow {
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
 h1 {
   font-size: 2.25rem;
   font-weight: 700;

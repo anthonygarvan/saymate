@@ -38,6 +38,8 @@ describe('Menu', () => {
     const onChange = vi.fn()
     const onStart = vi.fn()
     render(<Menu settings={DEFAULT_SETTINGS} onChange={onChange} onStart={onStart} />)
+    expect(screen.getByRole('heading', { name: 'Saymate' })).toBeInTheDocument()
+    expect(screen.getByText('Audio-first chess for distraction-free play on IRL boards.')).toBeInTheDocument()
     await user.click(screen.getByLabelText('Increase rating'))
     expect(onChange).toHaveBeenCalled()
     await user.selectOptions(screen.getByLabelText('Side'), 'black')
