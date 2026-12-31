@@ -31,6 +31,9 @@ export function createListener(
 
   const startRecognition = () => {
     if (!Ctor || !wanted || paused) return
+    const previous = recognition
+    recognition = null
+    previous?.abort()
     recognition = new Ctor()
     recognition.continuous = true
     recognition.interimResults = true
@@ -52,10 +55,11 @@ export function createListener(
       if (event.error === 'no-speech' || event.error === 'aborted') return
       handlers.onError?.(event.error)
     }
+    const active = recognition
     recognition.onend = () => {
-      if (wanted && !paused) {
+      if (wanted && !paused && recognition === active) {
         try {
-          recognition?.start()
+          active.start()
         } catch {
           startRecognition()
         }

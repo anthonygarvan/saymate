@@ -46,10 +46,12 @@ export function Play({ engine, speaker, human, rating, autoPlay = false, moves, 
       },
     })
     listenerRef.current = listener
+    let cancelled = false
     void session.start().then(() => {
-      if (!autoPlay) listener.start()
+      if (!cancelled && !autoPlay) listener.start()
     })
     return () => {
+      cancelled = true
       listener.stop()
       speaker.cancel()
     }

@@ -14,8 +14,8 @@ export function VoiceMeter({ mode, monitor }: Props) {
 
   useEffect(() => {
     const mic = monitorRef.current
-    if (mode === 'listening') void mic.start()
-    else mic.stop()
+    // Speech recognition owns the microphone while listening. A second capture aborts it.
+    mic.stop()
     return () => mic.stop()
   }, [mode])
 
@@ -30,7 +30,7 @@ export function VoiceMeter({ mode, monitor }: Props) {
       const width = canvas.width
       const height = canvas.height
       ctx.clearRect(0, 0, width, height)
-      const levels = mode === 'listening' ? monitorRef.current.levels(24) : syntheticLevels(frame, mode)
+      const levels = syntheticLevels(frame, mode === 'listening' ? 'speaking' : mode)
       drawSquiggle(ctx, width, height, frame, mode, average(levels))
       frame += 1
       raf = requestAnimationFrame(draw)
