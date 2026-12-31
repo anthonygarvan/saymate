@@ -1,15 +1,14 @@
 # DigitalOcean App Platform spec for the static Saymate PWA.
 # Live URL: https://chessbot.tonygarvan.dev
 #
-# After the git remote exists, set github.repo (or git.repo_clone_url) to that
-# repository, then create or update the app with:
+# Create or update the app with:
 #   doctl apps create --spec .do/app.yaml
 #   doctl apps update <app-id> --spec .do/app.yaml
 #
 # Point chessbot.tonygarvan.dev at the app with a CNAME to the
 # *.ondigitalocean.app hostname App Platform assigns.
 
-name: chessbot
+name: saymate
 region: nyc
 domains:
   - domain: chessbot.tonygarvan.dev
@@ -18,7 +17,7 @@ static_sites:
   - name: web
     environment_slug: node-js
     github:
-      repo: tonygarvan/chessbot
+      repo: anthonygarvan/saymate
       branch: main
       deploy_on_push: true
     source_dir: /

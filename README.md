@@ -74,7 +74,7 @@ The production app is static files only. No application server is required.
 
 ## Deploy
 
-DigitalOcean App Platform can host the static build. The spec is in [`.do/app.yaml`](.do/app.yaml). After the GitHub repository exists, set `github.repo` to that repository, then:
+DigitalOcean App Platform can host the static build. The spec is in [`.do/app.yaml`](.do/app.yaml) and deploys from [anthonygarvan/saymate](https://github.com/anthonygarvan/saymate):
 
 ```bash
 doctl apps create --spec .do/app.yaml
