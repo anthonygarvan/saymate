@@ -36,6 +36,8 @@ Examples:
 
 If two pieces can reach the same square, Saymate asks for the starting square.
 
+While a game is open, Saymate asks the browser to keep the screen awake. Chrome allows this without an extra permission prompt, as long as the page stays in the foreground on a secure connection. The phone can still lock if you switch away or turn the screen off, and speech recognition stops in that case.
+
 Pause the game to open **View Board**, **Commands**, or **Quit to Main Menu**. Resume with the on-screen button. Voice listening stops while the game is paused.
 
 Other spoken commands include `repeat`, `pause game`, `start a new game`, and `forfeit`. Unrecognized speech is ignored. Illegal moves are rejected out loud.
@@ -91,7 +93,7 @@ Point `chessbot.tonygarvan.dev` at the App Platform hostname with a CNAME.
 - `src/chess` — board state, move finding, spoken move text
 - `src/voice` — speech recognition, transcript cleanup, command parsing, microphone levels
 - `src/engine` — Stockfish worker client and rating-to-strength mapping
-- `src/game` — play session state machine
+- `src/game` — play session state machine and screen wake lock
 - `src/review` — accuracy, classification, and explore lines
 - `src/ui` — menu, play HUD, review, and explore screens
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { keepScreenAwake } from '../game/keepAwake.ts'
 import { GameSession, type SessionSnapshot } from '../game/session.ts'
 import type { ChessEngine } from '../engine/types.ts'
 import type { Side } from '../chess/types.ts'
@@ -35,6 +36,8 @@ export function Play({ engine, speaker, human, rating, autoPlay = false, moves, 
   const listenerRef = useRef<Listener | null>(null)
 
   useEffect(() => session.subscribe(setSnap), [session])
+
+  useEffect(() => keepScreenAwake(), [])
 
   useEffect(() => {
     const listener = createListener({
