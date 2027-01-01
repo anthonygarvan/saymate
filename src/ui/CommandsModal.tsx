@@ -4,11 +4,13 @@ type Props = {
 
 const COMMANDS = [
   { say: 'pawn e2 to e4', detail: 'Play a move from the physical board' },
+  { say: 'echo two to echo four', detail: 'NATO file names work too, such as Delta or Echo' },
   { say: 'knight to f3', detail: 'Name the piece and destination square' },
   { say: 'repeat', detail: 'Hear the last spoken line again' },
   { say: 'pause game', detail: 'Pause listening' },
   { say: 'start a new game', detail: 'Return to the main menu' },
   { say: 'forfeit', detail: 'Resign the current game' },
+  { say: 'undo last move', detail: 'Take back your last move and the reply' },
 ]
 
 export function CommandsModal({ onClose }: Props) {

@@ -56,7 +56,7 @@ export function Menu({ settings, onChange, onStart, onPreviousGames, autoPlay = 
 
       {!speechOk && !autoPlay && (
         <p className="warn" role="status">
-          Speech recognition is unavailable in this browser. Use Chrome, Edge, or Firefox and allow the microphone.
+          Local speech recognition is unavailable in this browser. Use Chrome, Edge, or Firefox and allow the microphone.
         </p>
       )}
 

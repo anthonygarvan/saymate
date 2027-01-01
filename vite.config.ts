@@ -8,7 +8,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'stockfish/stockfish-19-lite-single.js', 'stockfish/stockfish-19-lite-single.wasm'],
+      includeAssets: [
+        'favicon.svg',
+        'stockfish/stockfish-19-lite-single.js',
+        'stockfish/stockfish-19-lite-single.wasm',
+        'vosk/vosk.worker.js',
+        'vosk/vosk.wasm',
+      ],
       manifest: {
         name: 'Saymate',
         short_name: 'Saymate',

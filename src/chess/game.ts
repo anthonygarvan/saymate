@@ -104,6 +104,13 @@ export class ChessGame {
     }
     return next
   }
+
+  undo(): PlayedMove | undefined {
+    const last = this.history.pop()
+    if (!last) return undefined
+    this.chess.undo()
+    return last
+  }
 }
 
 export function loadFen(fen: string): ChessGame {

@@ -13,27 +13,52 @@ const NUMBER_WORDS: Record<string, string> = {
   ate: '8',
 }
 
+/** NATO file names, including the ICAO spelling Alfa. */
+export const NATO_FILES: Record<string, readonly string[]> = {
+  a: ['alpha', 'alfa'],
+  b: ['bravo'],
+  c: ['charlie'],
+  d: ['delta'],
+  e: ['echo'],
+  f: ['foxtrot'],
+  g: ['golf'],
+  h: ['hotel'],
+}
+
 const FILE_WORDS: Record<string, string> = {
   a: 'a',
   ay: 'a',
   eh: 'a',
   hey: 'a',
+  alpha: 'a',
+  alfa: 'a',
   b: 'b',
   be: 'b',
   bee: 'b',
+  bravo: 'b',
   c: 'c',
   see: 'c',
   sea: 'c',
+  charlie: 'c',
   d: 'd',
   dee: 'd',
+  delta: 'd',
   e: 'e',
+  echo: 'e',
   f: 'f',
   ef: 'f',
+  foxtrot: 'f',
   g: 'g',
   gee: 'g',
+  golf: 'g',
   h: 'h',
   aitch: 'h',
   haitch: 'h',
+  hotel: 'h',
+}
+
+export function fileSpellings(file: string): string[] {
+  return [file, ...(NATO_FILES[file] ?? [])]
 }
 
 const PIECE_WORDS: Record<string, string> = {

@@ -25,6 +25,9 @@ public/stockfish/*.wasm
 public/stockfish/COPYING.txt
 public/icons/*.png
 
+# Vendored at install/build from Vosk and @lichess-org/vosk-browser
+public/vosk/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

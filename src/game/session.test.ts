@@ -26,6 +26,46 @@ async function started(human: 'white' | 'black' = 'white', replies: string[] = [
 }
 
 describe('GameSession', () => {
+  it('repairs a near-miss hearing to the unique legal move', async () => {
+    const { session, speaker } = await started('white', ['e7e5'])
+    await session.handleUtterance('d2 to b4')
+    expect(session.game.movesSan()).toEqual(['d4', 'e5'])
+    await session.handleUtterance('d2 to p4')
+    expect(speaker.lines.at(-1)).toMatch(/not legal|more than one/)
+  })
+
+  it('asks to wait when a recovered move arrives on the bot turn', async () => {
+    const { session, speaker } = await started()
+    session.game.applyUci('e2e4')
+    await session.handleUtterance('d7 to p5')
+    expect(speaker.lines.at(-1)).toMatch(/my move/)
+    const silent = speaker.lines.length
+    await session.handleUtterance('zzzz')
+    expect(speaker.lines).toHaveLength(silent)
+  })
+
+  it('undoes the last human move and the bot reply', async () => {
+    const { session, speaker } = await started('white', ['e7e5', 'e7e5', 'b8c6'])
+    await session.handleUtterance('undo last move')
+    expect(speaker.lines.at(-1)).toMatch(/no move to undo/)
+    await session.handleUtterance('pawn e2 to e4')
+    expect(session.game.movesSan()).toEqual(['e4', 'e5'])
+    await session.handleUtterance('undo my last move')
+    expect(session.game.movesSan()).toEqual([])
+    expect(session.phase).toBe('listening')
+    expect(speaker.lines.at(-1)).toMatch(/Undid White moves pawn E 2 to E 4/)
+    await session.handleUtterance('pawn e2 to e4')
+    await session.handleUtterance('knight to f3')
+    expect(session.game.movesSan()).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+    await session.handleUtterance('undo last move')
+    expect(session.game.movesSan()).toEqual(['e4', 'e5'])
+
+    const black = await started('black', ['e2e4'])
+    await black.session.handleUtterance('undo my last move')
+    expect(black.speaker.lines.at(-1)).toMatch(/no move to undo/)
+    expect(black.session.game.movesSan()).toEqual(['e4'])
+  })
+
   it('plays a spoken move and bot reply', async () => {
     const { session, speaker } = await started()
     await session.handleUtterance('pawn e2 to e4')

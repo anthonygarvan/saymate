@@ -34,6 +34,9 @@ describe('ChessGame', () => {
     expect(game.isDraw()).toBe(false)
     expect(game.isStalemate()).toBe(false)
     expect(game.isCheckmate()).toBe(false)
+    expect(game.undo()?.san).toBe('e4')
+    expect(game.movesSan()).toEqual([])
+    expect(game.undo()).toBeUndefined()
   })
 
   it('loads fen helpers', () => {

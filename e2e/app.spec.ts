@@ -1,25 +1,5 @@
 import { expect, test } from '@playwright/test'
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    class FakeRecognition {
-      continuous = false
-      interimResults = false
-      lang = ''
-      onresult: ((event: unknown) => void) | null = null
-      onerror: ((event: unknown) => void) | null = null
-      onend: (() => void) | null = null
-      start() {
-        ;(window as unknown as { __recognition?: FakeRecognition }).__recognition = this
-      }
-      stop() {}
-      abort() {}
-    }
-    ;(window as unknown as { SpeechRecognition: typeof FakeRecognition }).SpeechRecognition = FakeRecognition
-    ;(window as unknown as { webkitSpeechRecognition: typeof FakeRecognition }).webkitSpeechRecognition = FakeRecognition
-  })
-})
-
 test('menu, play HUD, and board modal', async ({ page }) => {
   await page.goto('/?e2e=1')
   await expect(page.getByRole('button', { name: 'Start Game' })).toBeVisible()
@@ -73,9 +53,25 @@ test('an unfinished game survives a reload and can be resumed', async ({ page })
   await expect(page.getByText(/Game resumed. You are Black/)).toBeVisible()
 })
 
+test('local vosk model loads and starts listening', async ({ page }) => {
+  const modelRequest = page.waitForRequest((request) => request.url().includes('/vosk/model-en-us-0.15'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start Game' }).click()
+  await modelRequest
+  await expect(page.getByTestId('listen-status')).toHaveText('Listening', { timeout: 60000 })
+  await expect(page.getByTestId('listen-note')).toHaveCount(0)
+})
+
 test('built assets include the manifest and stockfish wasm', async ({ request }) => {
   const manifest = await request.get('/manifest.webmanifest')
   expect(manifest.ok()).toBeTruthy()
   const wasm = await request.get('/stockfish/stockfish-19-lite-single.wasm')
   expect(wasm.ok()).toBeTruthy()
+  const vosk = await request.get('/vosk/vosk.wasm')
+  expect(vosk.ok()).toBeTruthy()
+  const model = await request.get('/vosk/model-en-us-0.15')
+  expect(model.ok()).toBeTruthy()
+  expect(model.headers()['content-encoding']).toBeUndefined()
+  const body = await model.body()
+  expect(body.subarray(0, 2)).toEqual(Buffer.from([0x1f, 0x8b]))
 })

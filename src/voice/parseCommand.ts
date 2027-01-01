@@ -8,6 +8,7 @@ export type VoiceCommand =
   | { type: 'resume' }
   | { type: 'new-game' }
   | { type: 'forfeit' }
+  | { type: 'undo' }
   | { type: 'check' }
   | { type: 'checkmate' }
   | { type: 'whose-turn' }
@@ -43,6 +44,9 @@ export function parseCommand(raw: string): ParseResult {
   }
   if (/\brepeat\b/.test(normalized)) {
     return { ok: true, command: { type: 'repeat' }, normalized }
+  }
+  if (/\bundo(?: my)? last moves?\b/.test(normalized)) {
+    return { ok: true, command: { type: 'undo' }, normalized }
   }
   if (
     /\bwhose (moves?|turn)\b/.test(normalized) ||

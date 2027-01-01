@@ -1,6 +1,29 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const voskUi = vi.hoisted(() => ({
+  ready: true,
+  prepare: async (_onProgress?: (progress: { loaded: number; total: number | null }) => void) => undefined as void,
+}))
+
+vi.mock('../voice/voskListen.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../voice/voskListen.ts')>()
+  return {
+    ...actual,
+    isVoskReady: () => voskUi.ready,
+    prepareVosk: (onProgress?: (progress: { loaded: number; total: number | null }) => void) => voskUi.prepare(onProgress),
+    createVoskListener: () => ({
+      listening: false,
+      start() {},
+      stop() {},
+      pause() {},
+      resume() {},
+      setPhrases() {},
+    }),
+  }
+})
+
 import App from './App.tsx'
 import { BoardModal } from './BoardModal.tsx'
 import { ChessBoard } from './ChessBoard.tsx'
@@ -15,28 +38,14 @@ import { DEFAULT_SETTINGS } from '../game/settings.ts'
 import type { GameReview } from '../review/analyzeGame.ts'
 import { MOVE_LABELS } from '../review/classify.ts'
 
-class FakeRecognition {
-  continuous = false
-  interimResults = false
-  lang = ''
-  onresult: ((event: SpeechRecognitionEvent) => void) | null = null
-  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null = null
-  onend: (() => void) | null = null
-  start() {}
-  stop() {}
-  abort() {}
-}
-
-beforeEach(() => window.localStorage.clear())
-
-function installSpeech() {
-  vi.stubGlobal('SpeechRecognition', FakeRecognition)
-  vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
-}
+beforeEach(() => {
+  window.localStorage.clear()
+  voskUi.ready = true
+  voskUi.prepare = async () => undefined
+})
 
 describe('Menu', () => {
   it('changes rating and side, then starts', async () => {
-    installSpeech()
     const user = userEvent.setup()
     const onChange = vi.fn()
     const onStart = vi.fn()
@@ -51,10 +60,10 @@ describe('Menu', () => {
   })
 
   it('warns when speech is missing', () => {
-    vi.stubGlobal('SpeechRecognition', undefined)
-    vi.stubGlobal('webkitSpeechRecognition', undefined)
+    vi.stubGlobal('Worker', undefined)
     render(<Menu settings={{ rating: 500, sideChoice: 'white' }} onChange={() => undefined} onStart={() => undefined} onPreviousGames={() => undefined} />)
-    expect(screen.getByRole('status')).toHaveTextContent(/Speech recognition/)
+    expect(screen.getByRole('status')).toHaveTextContent(/speech recognition/i)
+    vi.unstubAllGlobals()
   })
 })
 
@@ -129,8 +138,62 @@ describe('board and review widgets', () => {
 })
 
 describe('Play and App', () => {
+  it('waits for the speech model before starting', async () => {
+    voskUi.ready = false
+    let release: () => void = () => undefined
+    voskUi.prepare = async (onProgress) => {
+      onProgress?.({ loaded: 10, total: 40 })
+      onProgress?.({ loaded: 5, total: null })
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+    }
+    const user = userEvent.setup()
+    render(
+      <Play
+        engine={createFakeEngine(['e7e5'])}
+        speaker={silentSpeaker()}
+        human="white"
+        rating={1200}
+        onEnded={() => undefined}
+        onNewGame={() => undefined}
+        onQuit={() => undefined}
+      />,
+    )
+    expect(screen.getByTestId('speech-load-status')).toHaveTextContent('Loading speech')
+    expect(screen.queryByTestId('listen-status')).not.toBeInTheDocument()
+    expect(await screen.findByText('25%')).toBeInTheDocument()
+    release()
+    expect(await screen.findByTestId('listen-status')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+  })
+
+  it('retries when the speech model fails to load', async () => {
+    voskUi.ready = false
+    voskUi.prepare = async () => {
+      throw new Error('vosk-download-failed')
+    }
+    const user = userEvent.setup()
+    const onQuit = vi.fn()
+    render(
+      <Play
+        engine={createFakeEngine(['e7e5'])}
+        speaker={silentSpeaker()}
+        human="white"
+        rating={1200}
+        onEnded={() => undefined}
+        onNewGame={() => undefined}
+        onQuit={onQuit}
+      />,
+    )
+    expect(await screen.findByTestId('speech-load-status')).toHaveTextContent('Speech unavailable')
+    expect(screen.getByText(/Could not download the speech model/)).toBeInTheDocument()
+    voskUi.prepare = async () => undefined
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('listen-status')).toBeInTheDocument()
+  })
+
   it('runs the audio play HUD', async () => {
-    installSpeech()
     const user = userEvent.setup()
     render(
       <Play
@@ -154,13 +217,13 @@ describe('Play and App', () => {
     await user.click(screen.getByRole('button', { name: 'Commands' }))
     expect(screen.getByRole('dialog', { name: 'Commands' })).toBeInTheDocument()
     expect(screen.getByText('knight to f3')).toBeInTheDocument()
+    expect(screen.getByText('undo last move')).toBeInTheDocument()
     expect(screen.queryByText('resume game')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close' }))
     await user.click(screen.getByRole('button', { name: 'Resume' }))
   })
 
   it('starts from the menu', async () => {
-    installSpeech()
     const user = userEvent.setup()
     render(
       <App
@@ -178,7 +241,6 @@ describe('Play and App', () => {
   })
 
   it('auto-plays a random test game into review', async () => {
-    installSpeech()
     window.history.replaceState({}, '', '/?randomTestGame=true')
     const user = userEvent.setup()
     render(
@@ -195,7 +257,6 @@ describe('Play and App', () => {
   })
 
   it('saves an unfinished game and resumes it from Previous Games', async () => {
-    installSpeech()
     const user = userEvent.setup()
     render(
       <App deps={{ createEngine: () => createFakeEngine(['e2e4', 'e7e5']), speaker: silentSpeaker() }} />,
@@ -220,7 +281,6 @@ describe('Play and App', () => {
   })
 
   it('reviews a finished game from Previous Games', async () => {
-    installSpeech()
     saveGame({
       id: '1',
       startedAt: 1,

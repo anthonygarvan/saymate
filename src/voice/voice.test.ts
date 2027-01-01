@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChessGame } from '../chess/game.ts'
 import { ChessGame as VoiceGame } from '../chess/game.ts'
-import { createListener, speechRecognitionSupported } from './listen.ts'
 import { speechPhrases } from './phrases.ts'
-import { lastWords, normalizeTranscript } from './normalize.ts'
+import { fileSpellings, lastWords, normalizeTranscript } from './normalize.ts'
+import { filesSoundAlike, joinSpokenSquares, squaresSoundAlike } from './homophones.ts'
+import { interpretMove, recoverHeardMove } from './interpret.ts'
 import { parseCommand, resolveMove } from './parseCommand.ts'
 import { createSpeaker } from './speak.ts'
 
@@ -18,6 +19,14 @@ describe('normalize', () => {
     expect(normalizeTranscript('pawn e4 takes d5')).toContain('takes')
     expect(normalizeTranscript('white castles kingside')).toContain('kingside')
     expect(normalizeTranscript('move pawn e2 to e4')).toContain('moves')
+    expect(normalizeTranscript('echo two to echo four')).toBe('e2 to e4')
+    expect(normalizeTranscript('delta two to delta four')).toBe('d2 to d4')
+    expect(normalizeTranscript('alfa two to alpha four')).toBe('a2 to a4')
+    expect(normalizeTranscript('bravo knight golf eight to foxtrot six')).toContain('g8 to f6')
+    expect(normalizeTranscript('charlie four takes delta five')).toBe('c4 takes d5')
+    expect(normalizeTranscript('hotel two to hotel four')).toBe('h2 to h4')
+    expect(fileSpellings('e')).toEqual(['e', 'echo'])
+    expect(fileSpellings('z')).toEqual(['z'])
   })
 })
 
@@ -26,6 +35,9 @@ describe('parseCommand', () => {
     expect(parseCommand('').ok).toBe(false)
     expect(parseCommand('white moves pawn e2 to e4')).toMatchObject({ ok: true, command: { type: 'move', from: 'e2', to: 'e4' } })
     expect(parseCommand('e2 to e4').ok).toBe(true)
+    expect(parseCommand('echo two to echo four')).toMatchObject({ ok: true, command: { type: 'move', from: 'e2', to: 'e4' } })
+    expect(parseCommand('pawn delta two to delta four')).toMatchObject({ ok: true, command: { type: 'move', from: 'd2', to: 'd4' } })
+    expect(parseCommand('knight to foxtrot three')).toMatchObject({ ok: true, command: { type: 'move', piece: 'knight', to: 'f3' } })
     expect(parseCommand('e2 e4').ok).toBe(true)
     expect(parseCommand('knight to f3')).toMatchObject({ ok: true, command: { type: 'move', piece: 'knight', from: '', to: 'f3' } })
     expect(parseCommand('pawn e4')).toMatchObject({ ok: true, command: { type: 'move', piece: 'pawn', to: 'e4' } })
@@ -42,6 +54,8 @@ describe('parseCommand', () => {
     expect(parseCommand('resume')).toMatchObject({ command: { type: 'resume' } })
     expect(parseCommand('start a new game')).toMatchObject({ command: { type: 'new-game' } })
     expect(parseCommand('forfeit')).toMatchObject({ command: { type: 'forfeit' } })
+    expect(parseCommand('undo last move')).toMatchObject({ command: { type: 'undo' } })
+    expect(parseCommand('undo my last move')).toMatchObject({ command: { type: 'undo' } })
     expect(parseCommand('checkmate')).toMatchObject({ command: { type: 'checkmate' } })
     expect(parseCommand('check')).toMatchObject({ command: { type: 'check' } })
     expect(parseCommand('whose move is it')).toMatchObject({ command: { type: 'whose-turn' } })
@@ -89,6 +103,80 @@ describe('parseCommand', () => {
     expect(resolveMove(promo, { type: 'move', piece: 'pawn', from: '', to: 'e8' }).ok).toBe(true)
     expect(resolveMove(promo, { type: 'move', piece: 'pawn', from: '', to: 'e8', promotion: 'knight' }).ok).toBe(true)
   })
+
+  it('repairs illegal hearings to a unique legal homophone', () => {
+    const game = new ChessGame()
+    expect(filesSoundAlike('d', 'd')).toBe(true)
+    expect(filesSoundAlike('b', 'd')).toBe(true)
+    expect(filesSoundAlike('a', 'b')).toBe(false)
+    expect(squaresSoundAlike('b4', 'd4')).toBe(true)
+    expect(squaresSoundAlike('b4', 'd5')).toBe(false)
+    expect(squaresSoundAlike('44', 'd4')).toBe(false)
+    expect(joinSpokenSquares('p 4')).toBe('p4')
+
+    const repaired = interpretMove(game, { type: 'move', from: 'd2', to: 'b4' })
+    expect(repaired).toMatchObject({ ok: true, repaired: true, move: { from: 'd2', to: 'd4' } })
+    expect(interpretMove(game, { type: 'move', from: 'e2', to: 'd4' })).toMatchObject({
+      ok: true,
+      repaired: true,
+      move: { from: 'e2', to: 'e4' },
+    })
+    expect(interpretMove(game, { type: 'move', from: 'e2', to: 'e4' })).toMatchObject({ ok: true, repaired: false })
+    expect(interpretMove(game, { type: 'move', from: 'e2', to: 'e5' }).ok).toBe(false)
+    expect(interpretMove(game, { type: 'move', from: 'p2', to: 'e4' })).toMatchObject({
+      ok: true,
+      repaired: true,
+      move: { from: 'e2', to: 'e4' },
+    })
+    expect(interpretMove(game, { type: 'move', side: 'black', from: 'e2', to: 'e4' }).ok).toBe(false)
+    expect(interpretMove(game, { type: 'move', from: '', to: '', castle: 'kingside' }).ok).toBe(false)
+    expect(interpretMove(game, { type: 'move', piece: 'knight', from: '', to: 'b3' })).toMatchObject({
+      ok: true,
+      repaired: true,
+      move: { from: 'b1', to: 'c3' },
+    })
+    expect(interpretMove(game, { type: 'move', piece: 'knight', from: '', to: 'b5' }).ok).toBe(false)
+    expect(interpretMove(game, { type: 'move', from: '', to: '' }).ok).toBe(false)
+
+    const recovered = recoverHeardMove(game, 'd2 to p4')
+    expect(recovered).toMatchObject({ ok: true, move: { from: 'd2', to: 'd4' } })
+    expect(recoverHeardMove(game, 'pawn to p4')).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/more than one legal move/),
+    })
+    expect(recoverHeardMove(game, 'pawn to a5')?.ok).toBe(false)
+    expect(recoverHeardMove(game, 'white pawn d2 to p4')).toMatchObject({ ok: true, move: { to: 'd4' } })
+    expect(recoverHeardMove(game, 'hello there')).toBeNull()
+    expect(recoverHeardMove(game, '')).toBeNull()
+    expect(recoverHeardMove(game, 'knight to p3')).toMatchObject({ ok: true, move: { to: 'c3' } })
+
+    const queen = new ChessGame('4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1')
+    expect(interpretMove(queen, { type: 'move', from: 'd4', to: 'b3' })).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/more than one legal move/),
+    })
+    expect(interpretMove(queen, { type: 'move', piece: 'queen', from: '', to: 'b3' }).ok).toBe(false)
+    expect(recoverHeardMove(queen, 'p4 to p3')?.ok).toBe(false)
+
+    const doubled = new ChessGame()
+    for (const uci of ['g1f3', 'a7a6', 'b1c3', 'a6a5', 'f3d4', 'a5a4']) doubled.applyUci(uci)
+    expect(interpretMove(doubled, { type: 'move', piece: 'knight', from: '', to: 'b5' })).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/starting square/),
+    })
+
+    const promo = new ChessGame('7k/4P3/8/8/8/8/8/4K3 w - - 0 1')
+    expect(interpretMove(promo, { type: 'move', piece: 'pawn', from: 'e7', to: 'b8' })).toMatchObject({
+      ok: true,
+      move: { to: 'e8', promotion: 'q' },
+    })
+    expect(interpretMove(promo, { type: 'move', piece: 'pawn', from: 'e7', to: 'b8', promotion: 'knight' })).toMatchObject({
+      ok: true,
+      move: { promotion: 'n' },
+    })
+    expect(recoverHeardMove(promo, 'e7 to b8 knight')).toMatchObject({ ok: true, move: { promotion: 'n' } })
+    expect(recoverHeardMove(promo, 'pawn to b8 knight')).toMatchObject({ ok: true, move: { promotion: 'n' } })
+  })
 })
 
 describe('speak', () => {
@@ -123,177 +211,17 @@ describe('speak', () => {
   })
 })
 
-class FakeRecognition {
-  continuous = false
-  interimResults = false
-  lang = ''
-  phrases: SpeechRecognitionPhrase[] | undefined
-  onresult: SpeechRecognition['onresult'] = null
-  onerror: SpeechRecognition['onerror'] = null
-  onend: SpeechRecognition['onend'] = null
-  start = vi.fn(() => {
-    if (this.start.mock.calls.length > 3) throw new Error('fail')
-  })
-  stop = vi.fn()
-  abort = vi.fn(() => {
-    this.onend?.()
-  })
-}
-
-describe('listen', () => {
-  it('detects support and streams transcripts', () => {
-    expect(speechRecognitionSupported({} as Window & typeof globalThis)).toBe(false)
-    const rec = new FakeRecognition()
-    const win = {
-      SpeechRecognition: function () {
-        return rec
-      },
-    } as unknown as Window & typeof globalThis
-    expect(speechRecognitionSupported(win)).toBe(true)
-
-    const events: string[] = []
-    const listener = createListener(
-      {
-        onTranscript: (_full, tail, isFinal, latest) => events.push(`${tail}|${isFinal}|${latest}`),
-        onError: (message) => events.push(message),
-      },
-      win,
-    )
-    listener.start()
-    rec.onresult?.({
-      resultIndex: 0,
-      results: {
-        length: 1,
-        0: { isFinal: false, length: 1, item: () => ({ transcript: 'white moves', confidence: 1 }) },
-        item: () => ({ isFinal: false, 0: { transcript: 'white moves', confidence: 1 }, length: 1, item: () => ({ transcript: 'white moves', confidence: 1 }) }),
-      },
-    } as unknown as SpeechRecognitionEvent)
-    rec.onresult?.({
-      resultIndex: 0,
-      results: {
-        length: 1,
-        0: { isFinal: true, 0: { transcript: 'white moves pawn e2 to e4', confidence: 1 }, length: 1, item: () => ({ transcript: 'x', confidence: 1 }) },
-        item: () => ({ isFinal: true, 0: { transcript: 'x', confidence: 1 }, length: 1, item: () => ({ transcript: 'x', confidence: 1 }) }),
-      },
-    } as unknown as SpeechRecognitionEvent)
-    rec.onerror?.({ error: 'no-speech', message: '' } as SpeechRecognitionErrorEvent)
-    rec.onerror?.({ error: 'aborted', message: '' } as SpeechRecognitionErrorEvent)
-    rec.onerror?.({ error: 'network', message: '' } as SpeechRecognitionErrorEvent)
-    expect(listener.listening).toBe(true)
-    listener.pause()
-    expect(listener.listening).toBe(false)
-    listener.resume()
-    listener.stop()
-    listener.resume()
-    expect(events.some((entry) => entry.includes('network'))).toBe(true)
-  })
-
-  it('handles missing recognition and start failure', () => {
-    const listener = createListener({ onTranscript: () => undefined }, {} as Window & typeof globalThis)
-    listener.start()
-    listener.pause()
-    listener.resume()
-    listener.stop()
-
-    const rec = new FakeRecognition()
-    rec.start = vi.fn(() => {
-      throw new Error('nope')
-    })
-    const errors: string[] = []
-    const win = {
-      webkitSpeechRecognition: function () {
-        return rec
-      },
-    } as unknown as Window & typeof globalThis
-    const failing = createListener({ onTranscript: () => undefined, onError: (m) => errors.push(m) }, win)
-    failing.start()
-    rec.onend?.()
-    expect(errors).toContain('speech-start-failed')
-    failing.stop()
-  })
-
-  it('biases recognition and refreshes after a quiet stretch', () => {
-    vi.useFakeTimers()
-    const instances: FakeRecognition[] = []
-    class Phrase {
-      phrase: string
-      boost: number
-      constructor(phrase: string, boost = 1) {
-        this.phrase = phrase
-        this.boost = boost
-      }
-    }
-    const win = {
-      SpeechRecognition: function () {
-        const rec = new FakeRecognition()
-        instances.push(rec)
-        return rec
-      },
-      SpeechRecognitionPhrase: Phrase,
-    } as unknown as Window & typeof globalThis
-    const listener = createListener({ onTranscript: () => undefined }, win)
-    listener.setPhrases([{ phrase: 'e2 to e4', boost: 3 }])
-    listener.start()
-    expect(instances[0]?.phrases?.[0]?.phrase).toBe('e2 to e4')
-    listener.setPhrases([{ phrase: 'knight to f3', boost: 3 }])
-    expect(instances[0]?.phrases?.[0]?.phrase).toBe('knight to f3')
-
-    vi.advanceTimersByTime(29000)
-    expect(instances).toHaveLength(1)
-    vi.advanceTimersByTime(2000)
-    expect(instances.length).toBeGreaterThan(1)
-
-    const latest = instances.at(-1)!
-    latest.onresult?.({
-      resultIndex: 0,
-      results: {
-        length: 1,
-        0: { isFinal: false, length: 1, 0: { transcript: 'pawn', confidence: 1 }, item: () => ({ transcript: 'pawn', confidence: 1 }) },
-        item: () => ({ isFinal: false, length: 1, 0: { transcript: 'pawn', confidence: 1 }, item: () => ({ transcript: 'pawn', confidence: 1 }) }),
-      },
-    } as unknown as SpeechRecognitionEvent)
-    const count = instances.length
-    vi.advanceTimersByTime(4000)
-    expect(instances).toHaveLength(count)
-    listener.stop()
-    vi.useRealTimers()
-  })
-
-  it('ignores phrase errors and a throwing phrase list', () => {
-    const rec = new FakeRecognition()
-    Object.defineProperty(rec, 'phrases', {
-      set() {
-        throw new Error('no phrases')
-      },
-    })
-    const win = {
-      SpeechRecognition: function () {
-        return rec
-      },
-      SpeechRecognitionPhrase: class {
-        phrase: string
-        boost: number
-        constructor(phrase: string, boost = 1) {
-          this.phrase = phrase
-          this.boost = boost
-        }
-      },
-    } as unknown as Window & typeof globalThis
-    const listener = createListener({ onTranscript: () => undefined }, win)
-    listener.setPhrases([{ phrase: 'repeat', boost: 2 }])
-    listener.start()
-    listener.stop()
-    listener.stop()
-  })
-})
-
 describe('speech phrases', () => {
   it('includes commands and legal moves', () => {
     const phrases = speechPhrases(new VoiceGame()).map((hint) => hint.phrase)
     expect(phrases).toContain('repeat')
+    expect(phrases).toContain('undo last move')
     expect(phrases).toContain('e2 to e4')
     expect(phrases).toContain('pawn e2 to e4')
     expect(phrases).toContain('knight to f3')
+    expect(phrases).toContain('echo two to echo four')
+    expect(phrases).toContain('e two to echo four')
+    expect(phrases).toContain('knight to foxtrot three')
     const capture = new VoiceGame()
     capture.applyUci('e2e4')
     capture.applyUci('d7d5')

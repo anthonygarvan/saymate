@@ -2,7 +2,8 @@ import { ChessGame } from '../chess/game.ts'
 import { narrateCheck, narrateGameOver, narrateMove, statusSpeech, turnSpeech } from '../chess/narrate.ts'
 import { opposite, type Side } from '../chess/types.ts'
 import type { ChessEngine } from '../engine/types.ts'
-import { parseCommand, resolveMove } from '../voice/parseCommand.ts'
+import { interpretMove, recoverHeardMove } from '../voice/interpret.ts'
+import { parseCommand } from '../voice/parseCommand.ts'
 import type { Speaker } from '../voice/speak.ts'
 
 export type SessionPhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'paused' | 'ended'
@@ -188,7 +189,14 @@ export class GameSession {
     if (this.phase !== 'listening') return
 
     const parsed = parseCommand(raw)
-    if (!parsed.ok) return
+    if (!parsed.ok) {
+      if (this.game.turn() !== this.human) {
+        if (recoverHeardMove(this.game, raw)) await this.say('Wait for my move.')
+        return
+      }
+      await this.playHeardMove(recoverHeardMove(this.game, raw))
+      return
+    }
 
     const command = parsed.command
     if (command.type === 'repeat') {
@@ -218,6 +226,10 @@ export class GameSession {
       await this.say(this.resultText)
       return
     }
+    if (command.type === 'undo') {
+      await this.undoLastMove()
+      return
+    }
     if (command.type === 'whose-turn') {
       await this.say(
         turnSpeech({
@@ -244,7 +256,30 @@ export class GameSession {
       return
     }
 
-    const resolved = resolveMove(this.game, command)
+    await this.playHeardMove(interpretMove(this.game, command))
+  }
+
+  private async undoLastMove() {
+    let humanIndex = -1
+    for (let index = this.game.history.length - 1; index >= 0; index -= 1) {
+      if (this.game.history[index]!.side === this.human) {
+        humanIndex = index
+        break
+      }
+    }
+    if (humanIndex < 0) {
+      await this.say('There is no move to undo.')
+      return
+    }
+    let undone = this.game.undo()!
+    while (this.game.history.length > humanIndex) {
+      undone = this.game.undo()!
+    }
+    await this.say(`Undid ${narrateMove(undone.move)}. Your move.`)
+  }
+
+  private async playHeardMove(resolved: ReturnType<typeof interpretMove> | null) {
+    if (!resolved) return
     if (!resolved.ok) {
       await this.say(resolved.reason)
       return
