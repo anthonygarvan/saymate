@@ -52,6 +52,8 @@ describe('Menu', () => {
     render(<Menu settings={DEFAULT_SETTINGS} onChange={onChange} onStart={onStart} onPreviousGames={() => undefined} />)
     expect(screen.getByRole('heading', { name: 'Saymate' })).toBeInTheDocument()
     expect(screen.getByText('Audio-first chessbot for distraction free play on IRL boards.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Side')).toHaveValue('random')
+    expect(screen.getByRole('option', { name: 'Play as random side' })).toBeInTheDocument()
     await user.click(screen.getByLabelText('Increase rating'))
     expect(onChange).toHaveBeenCalled()
     await user.selectOptions(screen.getByLabelText('Side'), 'black')

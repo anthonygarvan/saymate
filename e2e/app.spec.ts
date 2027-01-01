@@ -12,6 +12,7 @@ test('menu, play HUD, and board modal', async ({ page }) => {
   expect(stepper).toBeTruthy()
   expect(stepper!.y).toBeGreaterThan(ratingLabel!.y)
   await page.getByLabel('Increase rating').click()
+  await expect(page.getByLabel('Side')).toHaveValue('random')
   await page.getByLabel('Side').selectOption('black')
   await page.getByRole('button', { name: 'Start Game' }).click()
   await expect(page.getByTestId('listen-status')).toBeVisible()

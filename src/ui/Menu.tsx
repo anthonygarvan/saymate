@@ -48,9 +48,9 @@ export function Menu({ settings, onChange, onStart, onPreviousGames, autoPlay = 
           value={settings.sideChoice}
           onChange={(event) => onChange({ ...settings, sideChoice: event.target.value as SideChoice })}
         >
+          <option value="random">Play as random side</option>
           <option value="white">Play as White</option>
           <option value="black">Play as Black</option>
-          <option value="random">Randomize Side</option>
         </select>
       </label>
 

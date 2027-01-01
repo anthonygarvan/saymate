@@ -52,8 +52,26 @@ describe('saved games', () => {
       updatedAt: 1,
       resultText: 'Checkmate. I win this one. Good game.',
     })
-    expect(rollingElo([win])).toBe(1016)
-    expect(rollingElo([loss, win])).toBe(1001)
+    expect(rollingElo([win])).toBe(1040)
+    expect(rollingElo([loss, win])).toBe(1005)
+
+    const upset = saved(3, {
+      finished: true,
+      rating: 1200,
+      updatedAt: 3,
+      resultText: 'Checkmate. You win. That was a strong game. Well played.',
+    })
+    expect(rollingElo([upset])).toBe(1061)
+
+    const twentyWinsVs1800 = Array.from({ length: 20 }, (_, index) =>
+      saved(index + 1, {
+        finished: true,
+        rating: 1800,
+        updatedAt: index + 1,
+        resultText: 'Checkmate. You win. That was a strong game. Well played.',
+      }),
+    )
+    expect(rollingElo(twentyWinsVs1800)).toBeGreaterThanOrEqual(1800)
   })
 
   it('updates a game in place and moves it to the front', () => {

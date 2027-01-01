@@ -2,14 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 import { createFakeEngine } from '../engine/fakeEngine.ts'
 import { silentSpeaker } from '../test/speaker.ts'
 import { GameSession } from './session.ts'
-import { bumpRating, startSide } from './settings.ts'
+import { bumpRating, DEFAULT_SETTINGS, startSide } from './settings.ts'
 
 describe('settings', () => {
   it('bumps rating and resolves side', () => {
     expect(bumpRating(500, -1)).toBe(500)
     expect(bumpRating(2000, 1)).toBe(2000)
     expect(bumpRating(1200, 1)).toBe(1250)
+    expect(DEFAULT_SETTINGS.sideChoice).toBe('random')
     expect(startSide({ rating: 1200, sideChoice: 'black' })).toBe('black')
+    expect(startSide({ rating: 1200, sideChoice: 'random' }, () => 0.1)).toBe('white')
+    expect(startSide({ rating: 1200, sideChoice: 'random' }, () => 0.9)).toBe('black')
   })
 })
 

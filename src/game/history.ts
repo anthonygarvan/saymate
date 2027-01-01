@@ -16,7 +16,8 @@ export type SavedGame = {
 export const HISTORY_KEY = 'saymate.games.v1'
 export const MAX_SAVED_GAMES = 20
 export const STARTING_ELO = 1000
-const ELO_K = 32
+/** High K so the 20-game window can swing from 1000 toward 1800. */
+const ELO_K = 80
 
 function isSavedGame(value: unknown): value is SavedGame {
   if (typeof value !== 'object' || value === null) return false

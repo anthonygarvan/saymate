@@ -8,7 +8,7 @@ export type GameSettings = {
 
 export const DEFAULT_SETTINGS: GameSettings = {
   rating: 1200,
-  sideChoice: 'white',
+  sideChoice: 'random',
 }
 
 export function bumpRating(rating: number, direction: 1 | -1): number {

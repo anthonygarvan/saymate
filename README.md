@@ -22,7 +22,7 @@ The play screen is built for a phone: one column, large tap targets, and a dark 
 ## Play
 
 1. Open the site in Chrome, Edge, or Firefox and allow the microphone.
-2. Set a rating and choose White, Black, or a random side.
+2. Set a rating and choose Play as random side (the default), Play as White, or Play as Black.
 3. Start the game. On the first visit, wait while the local speech model downloads, then keep a physical board in sync with the spoken moves.
 4. Say the move you just played. You do not need to say “white moves” or “black moves.” Prefer NATO file names: Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel. Saymate reads moves back with those names.
 
@@ -56,7 +56,7 @@ While you are on turn, recognition is biased toward chess phrases and the legal 
 
 After the game, review searches each position once and labels every move Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, or Blunder, using Chess.com's published expected-points cutoffs, with separate accuracy for you and the bot. Explore mode is on demand: tapping a reviewed move loads the five next-best lines from that position, and tapping any move in a line shows the board after it.
 
-The 20 most recent games are kept in the browser's local storage. Previous Games in the menu reviews finished games and resumes unfinished ones. Your Elo starts at 1000 and is recalculated from those saved games.
+The 20 most recent games are kept in the browser's local storage. Previous Games in the menu reviews finished games and resumes unfinished ones. Your Elo starts at 1000 and is recalculated from those saved games with a high K-factor, so a short run of results can move the rating a long way.
 
 ## Develop
 
