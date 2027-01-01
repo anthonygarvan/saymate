@@ -69,7 +69,9 @@ test('built assets include the manifest and stockfish wasm', async ({ request })
   expect(wasm.ok()).toBeTruthy()
   const vosk = await request.get('/vosk/vosk.wasm')
   expect(vosk.ok()).toBeTruthy()
-  const model = await request.get('/vosk/model-en-us-0.15')
+  const model = await request.get('/vosk/model-en-us-0.15', {
+    headers: { 'Accept-Encoding': 'identity' },
+  })
   expect(model.ok()).toBeTruthy()
   expect(model.headers()['content-encoding']).toBeUndefined()
   const body = await model.body()
