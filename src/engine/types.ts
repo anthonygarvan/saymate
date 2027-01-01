@@ -24,7 +24,7 @@ export type ChessEngine = {
   init(): Promise<void>
   setPlayStrength(rating: number): Promise<void>
   setFullStrength(): Promise<void>
-  bestMove(fen: string, rating: number): Promise<string>
+  bestMove(fen: string, rating: number, lastMove?: string): Promise<string>
   analyze(fen: string, options?: AnalyzeOptions): Promise<AnalysisResult>
   stop(): void
   dispose(): void

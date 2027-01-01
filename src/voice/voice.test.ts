@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChessGame } from '../chess/game.ts'
+import { ChessGame as VoiceGame } from '../chess/game.ts'
 import { createListener, speechRecognitionSupported } from './listen.ts'
+import { speechPhrases } from './phrases.ts'
 import { lastWords, normalizeTranscript } from './normalize.ts'
 import { parseCommand, resolveMove } from './parseCommand.ts'
 import { createSpeaker } from './speak.ts'
@@ -125,6 +127,7 @@ class FakeRecognition {
   continuous = false
   interimResults = false
   lang = ''
+  phrases: SpeechRecognitionPhrase[] | undefined
   onresult: SpeechRecognition['onresult'] = null
   onerror: SpeechRecognition['onerror'] = null
   onend: SpeechRecognition['onend'] = null
@@ -206,5 +209,94 @@ describe('listen', () => {
     failing.start()
     rec.onend?.()
     expect(errors).toContain('speech-start-failed')
+    failing.stop()
+  })
+
+  it('biases recognition and refreshes after a quiet stretch', () => {
+    vi.useFakeTimers()
+    const instances: FakeRecognition[] = []
+    class Phrase {
+      phrase: string
+      boost: number
+      constructor(phrase: string, boost = 1) {
+        this.phrase = phrase
+        this.boost = boost
+      }
+    }
+    const win = {
+      SpeechRecognition: function () {
+        const rec = new FakeRecognition()
+        instances.push(rec)
+        return rec
+      },
+      SpeechRecognitionPhrase: Phrase,
+    } as unknown as Window & typeof globalThis
+    const listener = createListener({ onTranscript: () => undefined }, win)
+    listener.setPhrases([{ phrase: 'e2 to e4', boost: 3 }])
+    listener.start()
+    expect(instances[0]?.phrases?.[0]?.phrase).toBe('e2 to e4')
+    listener.setPhrases([{ phrase: 'knight to f3', boost: 3 }])
+    expect(instances[0]?.phrases?.[0]?.phrase).toBe('knight to f3')
+
+    vi.advanceTimersByTime(29000)
+    expect(instances).toHaveLength(1)
+    vi.advanceTimersByTime(2000)
+    expect(instances.length).toBeGreaterThan(1)
+
+    const latest = instances.at(-1)!
+    latest.onresult?.({
+      resultIndex: 0,
+      results: {
+        length: 1,
+        0: { isFinal: false, length: 1, 0: { transcript: 'pawn', confidence: 1 }, item: () => ({ transcript: 'pawn', confidence: 1 }) },
+        item: () => ({ isFinal: false, length: 1, 0: { transcript: 'pawn', confidence: 1 }, item: () => ({ transcript: 'pawn', confidence: 1 }) }),
+      },
+    } as unknown as SpeechRecognitionEvent)
+    const count = instances.length
+    vi.advanceTimersByTime(4000)
+    expect(instances).toHaveLength(count)
+    listener.stop()
+    vi.useRealTimers()
+  })
+
+  it('ignores phrase errors and a throwing phrase list', () => {
+    const rec = new FakeRecognition()
+    Object.defineProperty(rec, 'phrases', {
+      set() {
+        throw new Error('no phrases')
+      },
+    })
+    const win = {
+      SpeechRecognition: function () {
+        return rec
+      },
+      SpeechRecognitionPhrase: class {
+        phrase: string
+        boost: number
+        constructor(phrase: string, boost = 1) {
+          this.phrase = phrase
+          this.boost = boost
+        }
+      },
+    } as unknown as Window & typeof globalThis
+    const listener = createListener({ onTranscript: () => undefined }, win)
+    listener.setPhrases([{ phrase: 'repeat', boost: 2 }])
+    listener.start()
+    listener.stop()
+    listener.stop()
+  })
+})
+
+describe('speech phrases', () => {
+  it('includes commands and legal moves', () => {
+    const phrases = speechPhrases(new VoiceGame()).map((hint) => hint.phrase)
+    expect(phrases).toContain('repeat')
+    expect(phrases).toContain('e2 to e4')
+    expect(phrases).toContain('pawn e2 to e4')
+    expect(phrases).toContain('knight to f3')
+    const capture = new VoiceGame()
+    capture.applyUci('e2e4')
+    capture.applyUci('d7d5')
+    expect(speechPhrases(capture).some((hint) => hint.phrase.includes('takes'))).toBe(true)
   })
 })

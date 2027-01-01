@@ -47,6 +47,7 @@ export default function App({ deps = productionDeps() }: Props) {
   const [reviewProgress, setReviewProgress] = useState<ReviewProgress | null>(null)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [explore, setExplore] = useState<ExploreState | null>(null)
+  const [exploreMove, setExploreMove] = useState<ReviewedMove | null>(null)
   const autoPlay = typeof window !== 'undefined' && isRandomTestGame(window.location.search)
 
   const startGame = () => {
@@ -105,7 +106,8 @@ export default function App({ deps = productionDeps() }: Props) {
   const openExplore = async (move: ReviewedMove) => {
     setScreen('explore')
     setExplore(null)
-    const state = await loadExplore(move.fenBefore, engine)
+    setExploreMove(move)
+    const state = await loadExplore(move.fenBefore, engine, move.uci)
     setExplore(state)
   }
 
@@ -149,6 +151,12 @@ export default function App({ deps = productionDeps() }: Props) {
       <Explore
         state={explore}
         orientation={reviewSide}
+        title={
+          exploreMove
+            ? `Explain ${exploreMove.side === 'white' ? 'White' : 'Black'} ${exploreMove.san}`
+            : 'Explain'
+        }
+        playedLabel={exploreMove && exploreMove.side === reviewSide ? 'YOUR MOVE' : 'BOT MOVE'}
         onChange={setExplore}
         onBack={() => setScreen('review')}
       />

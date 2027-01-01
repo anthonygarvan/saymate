@@ -1,4 +1,11 @@
-import { pickWeakMove, ratingOptions, weakSearchDepth, NATIVE_ELO_FLOOR, fullStrengthOptions } from './strength.ts'
+import { chooseHumanMove } from './humanWeakness.ts'
+import {
+  fullStrengthOptions,
+  NATIVE_ELO_FLOOR,
+  ratingOptions,
+  weakMultiPv,
+  weakSearchDepth,
+} from './strength.ts'
 import type { AnalysisResult, AnalyzeOptions, ChessEngine, EngineLine } from './types.ts'
 import { parseBestMove, parseInfoLine } from './uci.ts'
 
@@ -109,7 +116,7 @@ export function createStockfishClient(options: StockfishClientOptions = {}): Che
       await init()
       for (const command of fullStrengthOptions()) send(command)
     },
-    bestMove(fen: string, rating: number) {
+    bestMove(fen: string, rating: number, lastMove = '') {
       return enqueue(async () => {
         await init()
         for (const command of ratingOptions(rating)) send(command)
@@ -118,10 +125,12 @@ export function createStockfishClient(options: StockfishClientOptions = {}): Che
           return result.bestMove
         }
         const depth = weakSearchDepth(rating)
-        const result = await search(fen, `go depth ${depth}`, 4)
-        return pickWeakMove(
-          result.lines.length ? result.lines : [{ multipv: 1, score: { cp: 0 }, pv: [result.bestMove] }],
+        const result = await search(fen, `go depth ${depth}`, weakMultiPv(rating))
+        return chooseHumanMove(
+          fen,
           rating,
+          result.lines.length ? result.lines : [{ multipv: 1, score: { cp: 0 }, pv: [result.bestMove] }],
+          lastMove,
         )
       })
     },

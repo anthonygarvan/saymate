@@ -300,7 +300,8 @@ export class GameSession {
     this.phase = 'thinking'
     this.emit()
     this.botThinking = true
-    const uci = await this.engine.bestMove(this.game.fen(), this.rating).finally(() => {
+    const lastMove = this.game.history.at(-1)?.uci ?? ''
+    const uci = await this.engine.bestMove(this.game.fen(), this.rating, lastMove).finally(() => {
       this.botThinking = false
     })
     if (!uci) {

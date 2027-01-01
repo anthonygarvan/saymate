@@ -1,4 +1,5 @@
 import { lastWords } from './normalize.ts'
+import type { PhraseHint } from './phrases.ts'
 
 export type ListenHandlers = {
   onTranscript: (full: string, tail: string, isFinal: boolean, latestFinal: string) => void
@@ -10,8 +11,12 @@ export type Listener = {
   stop(): void
   pause(): void
   resume(): void
+  setPhrases(phrases: PhraseHint[]): void
   readonly listening: boolean
 }
+
+const IDLE_MS = 5000
+const REFRESH_MS = 30000
 
 export function speechRecognitionSupported(
   win: Window & typeof globalThis = window,
@@ -28,6 +33,35 @@ export function createListener(
   let wanted = false
   let paused = false
   let committed = ''
+  let phrases: PhraseHint[] = []
+  let lastHeard = 0
+  let lastStarted = 0
+  let watch: ReturnType<typeof setInterval> | null = null
+
+  const applyPhrases = (active: SpeechRecognition) => {
+    const Phrase = win.SpeechRecognitionPhrase
+    if (!Phrase || phrases.length === 0) return
+    try {
+      active.phrases = phrases.map((hint) => new Phrase(hint.phrase, hint.boost))
+    } catch {
+      // Phrase biasing is optional. Recognition still works without it.
+    }
+  }
+
+  const stopWatch = () => {
+    if (watch === null) return
+    clearInterval(watch)
+    watch = null
+  }
+
+  const startWatch = () => {
+    if (watch !== null) return
+    watch = setInterval(() => {
+      const now = Date.now()
+      if (now - lastHeard < IDLE_MS || now - lastStarted < REFRESH_MS) return
+      startRecognition()
+    }, 1000)
+  }
 
   const startRecognition = () => {
     if (!Ctor || !wanted || paused) return
@@ -38,6 +72,9 @@ export function createListener(
     recognition.continuous = true
     recognition.interimResults = true
     recognition.lang = 'en-US'
+    applyPhrases(recognition)
+    lastStarted = Date.now()
+    lastHeard = lastStarted
     recognition.onresult = (event) => {
       let interim = ''
       let finalChunk = ''
@@ -49,6 +86,7 @@ export function createListener(
       }
       if (finalChunk) committed = `${committed} ${finalChunk}`.trim()
       const full = `${committed} ${interim}`.trim()
+      if (full) lastHeard = Date.now()
       handlers.onTranscript(full, lastWords(full, 10), Boolean(finalChunk) && !interim, finalChunk.trim())
     }
     recognition.onerror = (event) => {
@@ -81,21 +119,29 @@ export function createListener(
       paused = false
       committed = ''
       startRecognition()
+      startWatch()
     },
     stop() {
       wanted = false
       paused = false
+      stopWatch()
       recognition?.abort()
       recognition = null
     },
     pause() {
       paused = true
+      stopWatch()
       recognition?.abort()
     },
     resume() {
       if (!wanted) return
       paused = false
       startRecognition()
+      startWatch()
+    },
+    setPhrases(next) {
+      phrases = next
+      if (recognition) applyPhrases(recognition)
     },
   }
 }

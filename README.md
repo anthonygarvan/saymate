@@ -48,11 +48,13 @@ Speech recognition needs a browser with the Web Speech API and microphone permis
 
 ## How a game works
 
-Saymate listens while it is your turn, applies a legal spoken move, then asks Stockfish for a reply. Ratings at or above 1320 use Stockfish’s UCI Elo limit. Lower ratings use a weaker skill level, shallower search, and a mix of candidate moves.
+Saymate listens while it is your turn, applies a legal spoken move, then asks Stockfish for a reply. Ratings at or above 1320 use Stockfish’s UCI Elo limit. Lower ratings miss more of the board the way people do: they shove pawns, delay development and castling, stare at the last move, and overlook hanging pieces, forks, pins, and revealed attacks. Those skills come back as the rating rises.
+
+While you are on turn, recognition is biased toward chess phrases and the legal moves. If nothing has been heard for 5 seconds, Saymate restarts recognition about every 30 seconds so a long session does not stay stuck.
 
 After the game, review searches each position once and labels every move Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, or Blunder, using Chess.com's published expected-points cutoffs, with separate accuracy for you and the bot. Explore mode is on demand: tapping a reviewed move loads the five next-best lines from that position, and tapping any move in a line shows the board after it.
 
-The 10 most recent games are kept in the browser's local storage. Previous Games in the menu reviews finished games and resumes unfinished ones.
+The 20 most recent games are kept in the browser's local storage. Previous Games in the menu reviews finished games and resumes unfinished ones. Your Elo starts at 1000 and is recalculated from those saved games.
 
 ## Develop
 

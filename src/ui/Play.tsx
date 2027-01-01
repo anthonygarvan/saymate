@@ -4,6 +4,7 @@ import { GameSession, type SessionSnapshot } from '../game/session.ts'
 import type { ChessEngine } from '../engine/types.ts'
 import type { Side } from '../chess/types.ts'
 import { createListener, type Listener } from '../voice/listen.ts'
+import { speechPhrases } from '../voice/phrases.ts'
 import type { Speaker } from '../voice/speak.ts'
 import { BoardModal } from './BoardModal.tsx'
 import { CommandsModal } from './CommandsModal.tsx'
@@ -69,7 +70,10 @@ export function Play({ engine, speaker, human, rating, autoPlay = false, moves, 
     const listener = listenerRef.current
     if (!listener) return
     if (snap.phase === 'speaking' || snap.phase === 'thinking' || snap.phase === 'paused') listener.pause()
-    if (snap.phase === 'listening') listener.resume()
+    if (snap.phase === 'listening') {
+      listener.setPhrases(speechPhrases(session.game))
+      listener.resume()
+    }
     if (snap.phase === 'ended') {
       listener.stop()
       onEnded(session)

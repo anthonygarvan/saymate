@@ -1,3 +1,5 @@
+import { Chess } from 'chess.js'
+import { profileFromKnot } from './ratingCurve.ts'
 import type { EngineLine } from './types.ts'
 import { scoreToCp } from './uci.ts'
 
@@ -21,26 +23,43 @@ export function ratingOptions(rating: number): string[] {
       'setoption name MultiPV value 1',
     ]
   }
-  const skill = Math.max(0, Math.round(((value - MIN_RATING) / (NATIVE_ELO_FLOOR - MIN_RATING)) * 8))
+  const skill = profileFromKnot(value).stockfishSkill
   return [
     'setoption name UCI_LimitStrength value false',
     `setoption name Skill Level value ${skill}`,
-    'setoption name MultiPV value 4',
+    'setoption name MultiPV value 5',
   ]
 }
 
 export function weakSearchDepth(rating: number): number {
-  const value = clampRating(rating)
-  if (value >= NATIVE_ELO_FLOOR) return 12
-  const t = (value - MIN_RATING) / (NATIVE_ELO_FLOOR - MIN_RATING)
-  return Math.round(3 + t * 5)
+  return profileFromKnot(rating).depth
 }
 
 export function weaknessTemperature(rating: number): number {
   const value = clampRating(rating)
   if (value >= NATIVE_ELO_FLOOR) return 0
   const t = (NATIVE_ELO_FLOOR - value) / (NATIVE_ELO_FLOOR - MIN_RATING)
-  return t * 260
+  return 90 + t * 230
+}
+
+export function weakMultiPv(rating: number): number {
+  return clampRating(rating) >= NATIVE_ELO_FLOOR ? 1 : 5
+}
+
+/** Occasional fully random legal move, so lower ratings actually hang pieces. */
+export function blunderChance(rating: number): number {
+  const value = clampRating(rating)
+  if (value >= NATIVE_ELO_FLOOR) return 0
+  const t = (NATIVE_ELO_FLOOR - value) / (NATIVE_ELO_FLOOR - MIN_RATING)
+  return t * 0.32
+}
+
+export function randomLegalMove(fen: string, random: () => number = Math.random): string {
+  const chess = new Chess(fen)
+  const moves = chess.moves({ verbose: true })
+  const move = moves[Math.floor(random() * moves.length)]
+  if (!move) return ''
+  return `${move.from}${move.to}${move.promotion ?? ''}`
 }
 
 export function pickWeakMove(lines: EngineLine[], rating: number, random: () => number = Math.random): string {

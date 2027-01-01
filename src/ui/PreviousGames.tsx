@@ -1,4 +1,4 @@
-import type { SavedGame } from '../game/history.ts'
+import { rollingElo, type SavedGame } from '../game/history.ts'
 
 type Props = {
   games: SavedGame[]
@@ -13,13 +13,18 @@ export function PreviousGames({ games, onResume, onReview, onBack }: Props) {
   return (
     <main className="history">
       <header className="review-head">
-        <h1>Previous Games</h1>
+        <div>
+          <h1>Previous Games</h1>
+          <p className="history-rating" data-testid="player-rating">
+            Your Rating: {rollingElo(games)}
+          </p>
+        </div>
         <button type="button" onClick={onBack}>
           Back
         </button>
       </header>
       {games.length === 0 ? (
-        <p className="lede">No games yet. Your 10 most recent games will show up here.</p>
+        <p className="lede">No games yet. Your 20 most recent games will show up here.</p>
       ) : (
         <ol className="saved-games">
           {games.map((game) => {

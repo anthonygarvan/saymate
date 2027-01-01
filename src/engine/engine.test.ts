@@ -8,6 +8,9 @@ import {
   ratingOptions,
   weakSearchDepth,
   weaknessTemperature,
+  blunderChance,
+  randomLegalMove,
+  weakMultiPv,
 } from './strength.ts'
 import { parseBestMove, parseInfoLine, parseScore, scoreToCp } from './uci.ts'
 
@@ -39,11 +42,20 @@ describe('strength', () => {
     expect(clampRating(1224)).toBe(1200)
     expect(ratingOptions(1500).some((line) => line.includes('UCI_Elo value 1500'))).toBe(true)
     expect(ratingOptions(800).some((line) => line.includes('Skill Level'))).toBe(true)
-    expect(weakSearchDepth(500)).toBe(3)
+    expect(weakSearchDepth(500)).toBe(1)
+    expect(weakSearchDepth(1300)).toBeLessThan(weakSearchDepth(1350))
     expect(weakSearchDepth(2000)).toBe(12)
     expect(weaknessTemperature(1500)).toBe(0)
-    expect(weaknessTemperature(500)).toBeGreaterThan(0)
+    expect(weaknessTemperature(500)).toBeGreaterThan(weaknessTemperature(1200))
+    expect(weaknessTemperature(1200)).toBeGreaterThan(0)
     expect(fullStrengthOptions().length).toBeGreaterThan(0)
+    expect(weakMultiPv(1000)).toBe(5)
+    expect(weakMultiPv(1500)).toBe(1)
+    expect(blunderChance(1500)).toBe(0)
+    expect(blunderChance(500)).toBeGreaterThan(blunderChance(1200))
+    expect(randomLegalMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', () => 0)).toMatch(/^[a-h][1-8]/)
+    expect(randomLegalMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', () => 0.999)).toMatch(/^[a-h][1-8]/)
+    expect(randomLegalMove('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')).toBe('')
     const lines = [
       { multipv: 1, score: { cp: 40 }, pv: ['e2e4'] },
       { multipv: 2, score: { cp: -200 }, pv: ['a2a3'] },
@@ -92,6 +104,8 @@ describe('stockfish client', () => {
     expect(await engine.bestMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 1600)).toBe('e2e4')
     const weak = await engine.bestMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 700)
     expect(weak).toMatch(/^[a-h][1-8]/)
+    const focused = await engine.bestMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 700, 'e7e5')
+    expect(focused).toMatch(/^[a-h][1-8]/)
     const analysis = await engine.analyze('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', { multipv: 2, movetime: 50 })
     expect(analysis.lines.length).toBeGreaterThan(0)
     const depth = await engine.analyze('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')
@@ -127,7 +141,7 @@ describe('stockfish client', () => {
     }
     const engine = createStockfishClient({ workerFactory: () => worker, engineUrl: '/custom.js' })
     const move = await engine.bestMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 600)
-    expect(move).toBe('d2d4')
+    expect(move).toMatch(/^[a-h][1-8][a-h][1-8]/)
     engine.stop()
     engine.dispose()
   })

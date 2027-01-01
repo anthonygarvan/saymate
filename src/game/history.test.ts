@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HISTORY_KEY, loadGames, MAX_SAVED_GAMES, saveGame, type SavedGame } from './history.ts'
+import { HISTORY_KEY, humanScore, loadGames, MAX_SAVED_GAMES, rollingElo, saveGame, STARTING_ELO, type SavedGame } from './history.ts'
 
 function saved(id: number, extra: Partial<SavedGame> = {}): SavedGame {
   return {
@@ -20,13 +20,40 @@ describe('saved games', () => {
   beforeEach(() => window.localStorage.clear())
   afterEach(() => vi.restoreAllMocks())
 
-  it('keeps the ten most recent games, newest first', () => {
+  it('keeps the twenty most recent games, newest first', () => {
     expect(loadGames()).toEqual([])
-    for (let id = 1; id <= 12; id++) saveGame(saved(id))
+    for (let id = 1; id <= 22; id++) saveGame(saved(id))
     const games = loadGames()
     expect(games).toHaveLength(MAX_SAVED_GAMES)
-    expect(games[0]?.id).toBe('12')
+    expect(games[0]?.id).toBe('22')
     expect(games.at(-1)?.id).toBe('3')
+  })
+
+  it('starts at 1000 and rolls Elo through finished games against the bot', () => {
+    expect(rollingElo([])).toBe(STARTING_ELO)
+    expect(humanScore(saved(1))).toBeNull()
+    expect(humanScore(saved(1, { finished: true, autoPlay: true, resultText: 'Checkmate. You win.' }))).toBeNull()
+    expect(humanScore(saved(1, { finished: true, resultText: 'Checkmate. You win. That was a strong game. Well played.' }))).toBe(1)
+    expect(humanScore(saved(1, { finished: true, resultText: 'Checkmate. I win this one. Good game.' }))).toBe(0)
+    expect(humanScore(saved(1, { finished: true, resultText: 'You forfeited. Good game.' }))).toBe(0)
+    expect(humanScore(saved(1, { finished: true, resultText: 'The game is a draw. Well played. Good game.' }))).toBe(0.5)
+    expect(humanScore(saved(1, { finished: true, resultText: 'Stalemate. A hard-fought draw. Good game.' }))).toBe(0.5)
+    expect(humanScore(saved(1, { finished: true, resultText: 'The test game reached the move limit. Good game.' }))).toBeNull()
+
+    const win = saved(2, {
+      finished: true,
+      rating: 1000,
+      updatedAt: 2,
+      resultText: 'Checkmate. You win. That was a strong game. Well played.',
+    })
+    const loss = saved(1, {
+      finished: true,
+      rating: 1000,
+      updatedAt: 1,
+      resultText: 'Checkmate. I win this one. Good game.',
+    })
+    expect(rollingElo([win])).toBe(1016)
+    expect(rollingElo([loss, win])).toBe(1001)
   })
 
   it('updates a game in place and moves it to the front', () => {

@@ -77,8 +77,13 @@ export function Review({ review, loading, progress, error, onExplore, onMenu }: 
       <ol className="review-moves">
         {moves.map((move) => (
           <li key={move.ply}>
-            <button type="button" onClick={() => onExplore(move)}>
-              <span>
+            <button
+              type="button"
+              aria-label={`${move.side === 'white' ? 'White' : 'Black'} ${move.san}, ${move.label}`}
+              onClick={() => onExplore(move)}
+            >
+              <span className="move-id">
+                <span className={`side-dot ${move.side}`} aria-hidden="true" />
                 {move.ply}. {move.san}
               </span>
               <span className="label">

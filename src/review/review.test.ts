@@ -5,7 +5,7 @@ import { categoryCounts, gameAccuracy, moveAccuracy, reviewSummary } from './acc
 import { analyzeGame } from './analyzeGame.ts'
 import { classifyMove } from './classify.ts'
 import { isSacrifice } from './sacrifice.ts'
-import { fenAtExplorePly, formatScore, jumpExplore, loadExplore, pvToSan, selectExploreLine, stepExplore } from './explore.ts'
+import { activeExploreLine, fenAtExplorePly, formatScore, jumpExplore, loadExplore, pvToSan, selectExploreLine, stepExplore } from './explore.ts'
 import { cpToWinPercent, scoreToWinPercent, winPercentDrop } from './winPercent.ts'
 
 describe('win percent and classification', () => {
@@ -168,6 +168,35 @@ describe('analyze and explore', () => {
 
     const explore = await loadExplore(game.cloneAtPly(0).fen(), createFakeEngine())
     expect(explore.lines.length).toBeGreaterThan(0)
+    const played = await loadExplore(game.cloneAtPly(0).fen(), createFakeEngine(), 'e2e4')
+    expect(played.played?.sanMoves[0]).toBe('e4')
+    expect(played.selected).toBe(-1)
+    expect(fenAtExplorePly(played)).not.toBe(played.fen)
+    expect(activeExploreLine(played)?.sanMoves[0]).toBe('e4')
+    expect(selectExploreLine(played, -1).selected).toBe(-1)
+    expect(jumpExplore(played, -1, 1).ply).toBe(1)
+    const mating = new ChessGame()
+    for (const uci of ['f2f3', 'e7e5', 'g2g4']) mating.applyUci(uci)
+    const finished = await loadExplore(mating.fen(), createFakeEngine(), 'd8h4')
+    expect(finished.played?.sanMoves).toEqual(['Qh4#'])
+    const bare = {
+      ...createFakeEngine(),
+      async analyze() {
+        return { bestMove: 'e7e5', lines: [] }
+      },
+    }
+    const fallback = await loadExplore(game.cloneAtPly(0).fen(), bare, 'e2e4')
+    expect(fallback.played?.uciMoves).toEqual(['e2e4', 'e7e5'])
+    const silent = {
+      ...createFakeEngine(),
+      async analyze() {
+        return { bestMove: '', lines: [] }
+      },
+    }
+    const onlyPlayed = await loadExplore(game.cloneAtPly(0).fen(), silent, 'e2e4')
+    expect(onlyPlayed.played?.uciMoves).toEqual(['e2e4'])
+    const promoted = await loadExplore('4k3/P7/8/8/8/8/8/4K3 w - - 0 1', createFakeEngine(), 'a7a8q')
+    expect(promoted.played?.sanMoves[0]).toBe('a8=Q+')
     expect(fenAtExplorePly(explore)).toBe(explore.fen)
     const stepped = stepExplore(explore, 1)
     expect(fenAtExplorePly(stepped)).not.toBe(explore.fen)

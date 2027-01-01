@@ -119,8 +119,8 @@ describe('board and review widgets', () => {
       ply: 0,
       lines: [{ multipv: 1, scoreLabel: '+0.2', uciMoves: ['e2e4', 'e7e5'], sanMoves: ['e4', 'e5'] }],
     }
-    render(<Explore state={null} orientation="white" onChange={onChange} onBack={() => undefined} />)
-    render(<Explore state={state} orientation="white" onChange={onChange} onBack={() => undefined} />)
+    render(<Explore state={null} orientation="white" title="Explain White e4" playedLabel="YOUR MOVE" onChange={onChange} onBack={() => undefined} />)
+    render(<Explore state={state} orientation="white" title="Explain White e4" playedLabel="YOUR MOVE" onChange={onChange} onBack={() => undefined} />)
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(onChange).toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'e5' }))
@@ -202,6 +202,7 @@ describe('Play and App', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Previous Games' }))
     expect(screen.getByText(/No games yet/)).toBeInTheDocument()
+    expect(screen.getByTestId('player-rating')).toHaveTextContent('Your Rating: 1000')
     await user.click(screen.getByRole('button', { name: 'Back' }))
 
     await user.selectOptions(screen.getByLabelText('Side'), 'black')

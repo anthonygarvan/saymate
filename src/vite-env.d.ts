@@ -29,10 +29,20 @@ interface SpeechRecognitionEvent extends Event {
   readonly results: SpeechRecognitionResultList
 }
 
+interface SpeechRecognitionPhrase {
+  readonly phrase: string
+  readonly boost: number
+}
+
+interface SpeechRecognitionPhraseConstructor {
+  new (phrase: string, boost?: number): SpeechRecognitionPhrase
+}
+
 interface SpeechRecognition extends EventTarget {
   continuous: boolean
   interimResults: boolean
   lang: string
+  phrases?: SpeechRecognitionPhrase[]
   start(): void
   stop(): void
   abort(): void
@@ -48,4 +58,5 @@ interface SpeechRecognitionConstructor {
 interface Window {
   SpeechRecognition?: SpeechRecognitionConstructor
   webkitSpeechRecognition?: SpeechRecognitionConstructor
+  SpeechRecognitionPhrase?: SpeechRecognitionPhraseConstructor
 }

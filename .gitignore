@@ -16,6 +16,9 @@ playwright-report
 test-results
 dev-dist
 
+# Local Elo calibration games and fit output
+calibration/
+
 # Vendored at install/build from the stockfish package
 public/stockfish/*.js
 public/stockfish/*.wasm
