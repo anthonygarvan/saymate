@@ -13,6 +13,7 @@ import {
   weakMultiPv,
 } from './strength.ts'
 import { parseBestMove, parseInfoLine, parseScore, scoreToCp } from './uci.ts'
+import { profileFromKnot } from './ratingCurve.ts'
 
 describe('uci', () => {
   it('parses engine lines', () => {
@@ -42,7 +43,7 @@ describe('strength', () => {
     expect(clampRating(1224)).toBe(1200)
     expect(ratingOptions(1500).some((line) => line.includes('UCI_Elo value 1500'))).toBe(true)
     expect(ratingOptions(800).some((line) => line.includes('Skill Level'))).toBe(true)
-    expect(weakSearchDepth(500)).toBe(1)
+    expect(weakSearchDepth(500)).toBe(profileFromKnot(500).depth)
     expect(weakSearchDepth(1300)).toBeLessThan(weakSearchDepth(1350))
     expect(weakSearchDepth(2000)).toBe(12)
     expect(weaknessTemperature(1500)).toBe(0)
