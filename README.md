@@ -24,16 +24,17 @@ The play screen is built for a phone: one column, large tap targets, and a dark 
 1. Open the site in Chrome, Edge, or Firefox and allow the microphone.
 2. Set a rating and choose White, Black, or a random side.
 3. Start the game. On the first visit, wait while the local speech model downloads, then keep a physical board in sync with the spoken moves.
-4. Say the move you just played. You do not need to say “white moves” or “black moves.”
+4. Say the move you just played. You do not need to say “white moves” or “black moves.” Prefer NATO file names: Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel. Saymate reads moves back with those names.
 
 Examples:
 
-- `pawn e2 to e4`
-- `e2 to e4`
 - `echo two to echo four`
-- `knight to f3`
-- `e4 takes d5`
+- `pawn echo two to echo four`
+- `knight to foxtrot three`
+- `echo four takes delta five`
 - `castles kingside`
+
+Letter names such as `e2 to e4` still work.
 
 If two pieces can reach the same square, Saymate asks for the starting square. If a hearing is illegal but only one legal move sounds like it, Saymate plays that move. If more than one legal move fits, it asks you to say the move again.
 
@@ -45,7 +46,7 @@ Other spoken commands include `repeat`, `pause game`, `undo last move`, `undo my
 
 To QA post-game analysis, open `/?randomTestGame=true`, choose a rating, and start. Both sides play engine moves at that rating, then the review screen opens.
 
-Speech recognition runs locally with a small Vosk English model, about 40 MB on the first visit, then cached by the browser. After Start Game, Saymate waits until that model is ready before the game begins. The recognizer is limited to chess commands and the legal moves in the current position. Files can be spoken as letters or NATO names, such as `echo` and `delta`. Say castling as `castles king side` or `castles queen side`. Microphone permission is required. The chess engine itself runs locally as WebAssembly.
+Speech recognition runs locally with a small Vosk English model, about 40 MB on the first visit, then cached by the browser. After Start Game, Saymate waits until that model is ready before the game begins. The recognizer is limited to chess commands and the legal moves in the current position. Prefer NATO file names such as `echo` and `delta`; letter names still work. Say castling as `castles king side` or `castles queen side`. Microphone permission is required. The chess engine itself runs locally as WebAssembly.
 
 ## How a game works
 

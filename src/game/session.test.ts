@@ -53,7 +53,7 @@ describe('GameSession', () => {
     await session.handleUtterance('undo my last move')
     expect(session.game.movesSan()).toEqual([])
     expect(session.phase).toBe('listening')
-    expect(speaker.lines.at(-1)).toMatch(/Undid White moves pawn E 2 to E 4/)
+    expect(speaker.lines.at(-1)).toMatch(/Undid White moves pawn echo 2 to echo 4/)
     await session.handleUtterance('pawn e2 to e4')
     await session.handleUtterance('knight to f3')
     expect(session.game.movesSan()).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
@@ -72,7 +72,8 @@ describe('GameSession', () => {
     expect(session.game.movesSan()).toEqual(['e4', 'e5'])
     await session.handleUtterance('knight to f3')
     expect(session.game.movesSan()[2]).toBe('Nf3')
-    expect(speaker.lines.some((line) => line.includes('Black moves pawn'))).toBe(true)
+    expect(speaker.lines[0]).toBe('Game start. You are White. Rating 1200.')
+    expect(speaker.lines.some((line) => line.includes('Black moves pawn echo'))).toBe(true)
   })
 
   it('lets the bot open when the human is black', async () => {

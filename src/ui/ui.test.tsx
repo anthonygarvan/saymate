@@ -216,7 +216,10 @@ describe('Play and App', () => {
     expect(screen.getByRole('button', { name: 'Quit to Main Menu' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Commands' }))
     expect(screen.getByRole('dialog', { name: 'Commands' })).toBeInTheDocument()
-    expect(screen.getByText('knight to f3')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'NATO files' })).toBeInTheDocument()
+    expect(screen.getByText('Alpha')).toBeInTheDocument()
+    expect(screen.getByText('Hotel')).toBeInTheDocument()
+    expect(screen.getByText('knight to foxtrot three')).toBeInTheDocument()
     expect(screen.getByText('undo last move')).toBeInTheDocument()
     expect(screen.queryByText('resume game')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -268,7 +271,7 @@ describe('Play and App', () => {
 
     await user.selectOptions(screen.getByLabelText('Side'), 'black')
     await user.click(screen.getByRole('button', { name: 'Start Game' }))
-    await screen.findByText(/White moves pawn/)
+    await screen.findByText(/White moves pawn echo/)
     await user.click(screen.getByRole('button', { name: 'Pause' }))
     await user.click(screen.getByRole('button', { name: 'Quit to Main Menu' }))
 

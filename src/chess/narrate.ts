@@ -1,8 +1,23 @@
 import type { Move } from 'chess.js'
 import { PIECE_FROM_SYMBOL, type Side } from './types.ts'
 
-function squareWords(square: string): string {
-  return `${square[0]!.toUpperCase()} ${square[1]}`
+const NATO_SPOKEN: Record<string, string> = {
+  a: 'alpha',
+  b: 'bravo',
+  c: 'charlie',
+  d: 'delta',
+  e: 'echo',
+  f: 'foxtrot',
+  g: 'golf',
+  h: 'hotel',
+}
+
+/** Spoken square with a NATO file name, such as echo 4. */
+export function spokenSquare(square: string): string {
+  const file = square[0] ?? ''
+  const nato = NATO_SPOKEN[file]
+  if (!nato) return square
+  return `${nato} ${square.slice(1)}`
 }
 
 export function narrateMove(move: Move): string {
@@ -13,7 +28,7 @@ export function narrateMove(move: Move): string {
   const piece = PIECE_FROM_SYMBOL[move.piece]
   const verb = move.isCapture() ? 'takes' : 'to'
   const promo = move.promotion ? ` ${PIECE_FROM_SYMBOL[move.promotion]}` : ''
-  return `${side} moves ${piece} ${squareWords(move.from)} ${verb} ${squareWords(move.to)}${promo}`
+  return `${side} moves ${piece} ${spokenSquare(move.from)} ${verb} ${spokenSquare(move.to)}${promo}`
 }
 
 export function narrateCheck(inCheck: boolean, mate: boolean): string {

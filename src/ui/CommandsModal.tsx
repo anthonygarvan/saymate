@@ -2,10 +2,21 @@ type Props = {
   onClose: () => void
 }
 
+const NATO_FILES = [
+  { file: 'A', name: 'Alpha' },
+  { file: 'B', name: 'Bravo' },
+  { file: 'C', name: 'Charlie' },
+  { file: 'D', name: 'Delta' },
+  { file: 'E', name: 'Echo' },
+  { file: 'F', name: 'Foxtrot' },
+  { file: 'G', name: 'Golf' },
+  { file: 'H', name: 'Hotel' },
+]
+
 const COMMANDS = [
-  { say: 'pawn e2 to e4', detail: 'Play a move from the physical board' },
-  { say: 'echo two to echo four', detail: 'NATO file names work too, such as Delta or Echo' },
-  { say: 'knight to f3', detail: 'Name the piece and destination square' },
+  { say: 'echo two to echo four', detail: 'Play a move with NATO file names' },
+  { say: 'pawn echo two to echo four', detail: 'Play a move from the physical board' },
+  { say: 'knight to foxtrot three', detail: 'Name the piece and destination square' },
   { say: 'repeat', detail: 'Hear the last spoken line again' },
   { say: 'pause game', detail: 'Pause listening' },
   { say: 'start a new game', detail: 'Return to the main menu' },
@@ -23,6 +34,17 @@ export function CommandsModal({ onClose }: Props) {
             Close
           </button>
         </header>
+        <section className="nato-files" aria-label="NATO files">
+          <h3>NATO files</h3>
+          <ul>
+            {NATO_FILES.map((entry) => (
+              <li key={entry.file}>
+                <strong>{entry.file}</strong>
+                <span>{entry.name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
         <ul className="command-list">
           {COMMANDS.map((command) => (
             <li key={command.say}>

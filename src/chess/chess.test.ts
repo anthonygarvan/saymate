@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ChessGame, loadFen, sideToMoveFromFen } from './game.ts'
-import { narrateCheck, narrateGameOver, narrateMove, statusSpeech, turnSpeech } from './narrate.ts'
+import { narrateCheck, narrateGameOver, narrateMove, spokenSquare, statusSpeech, turnSpeech } from './narrate.ts'
 import { chessFromSide, opposite, resolveSide, sideFromChess } from './types.ts'
 
 describe('types', () => {
@@ -58,7 +58,12 @@ describe('narrate', () => {
   it('speaks moves and results', () => {
     const game = new ChessGame()
     const e4 = game.applyUci('e2e4')
-    expect(narrateMove(e4.move)).toBe('White moves pawn E 2 to E 4')
+    expect(spokenSquare('e4')).toBe('echo 4')
+    expect(spokenSquare('a1')).toBe('alpha 1')
+    expect(spokenSquare('h8')).toBe('hotel 8')
+    expect(spokenSquare('z9')).toBe('z9')
+    expect(spokenSquare('')).toBe('')
+    expect(narrateMove(e4.move)).toBe('White moves pawn echo 2 to echo 4')
     game.applyUci('e7e5')
     game.applyUci('g1f3')
     game.applyUci('b8c6')

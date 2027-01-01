@@ -1,4 +1,5 @@
 import type { ChessGame } from '../chess/game.ts'
+import { spokenSquare } from '../chess/narrate.ts'
 import { SYMBOL_FROM_PIECE, type PieceName, type Side } from '../chess/types.ts'
 import { normalizeTranscript } from './normalize.ts'
 
@@ -151,25 +152,28 @@ export function resolveMove(game: ChessGame, command: Extract<VoiceCommand, { ty
       return {
         ok: false as const,
         reason: command.piece
-          ? `No ${command.piece} can move to ${command.to}.`
-          : `That move is not legal: ${command.to}.`,
+          ? `No ${command.piece} can move to ${spokenSquare(command.to)}.`
+          : `That move is not legal: ${spokenSquare(command.to)}.`,
       }
     }
     return {
       ok: false as const,
-      reason: `More than one ${command.piece ?? 'piece'} can move to ${command.to}. Say the starting square.`,
+      reason: `More than one ${command.piece ?? 'piece'} can move to ${spokenSquare(command.to)}. Say the starting square with a NATO file, such as echo two.`,
     }
   }
 
   const found = game.findMove(command.from, command.to, command.promotion)
   if (!found) {
-    return { ok: false as const, reason: `That move is not legal: ${command.from} to ${command.to}.` }
+    return {
+      ok: false as const,
+      reason: `That move is not legal: ${spokenSquare(command.from)} to ${spokenSquare(command.to)}.`,
+    }
   }
   if (command.piece) {
     const actual = found.piece
     const expected = command.piece
     if (expected && names[actual] !== expected) {
-      return { ok: false as const, reason: `There is no ${expected} on ${command.from}.` }
+      return { ok: false as const, reason: `There is no ${expected} on ${spokenSquare(command.from)}.` }
     }
   }
   return { ok: true as const, move: found }
